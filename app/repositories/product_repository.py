@@ -1,0 +1,125 @@
+"""Consultas de agregacion para el documento maestro product."""
+
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from motor.motor_asyncio import AsyncIOMotorDatabase
+
+
+class ProductRepository:
+    """Ejecuta consultas analiticas sobre la coleccion product."""
+
+    def __init__(self, database: AsyncIOMotorDatabase, collection_name: str = "product") -> None:
+        self.collection = database[collection_name]
+
+    async def get_category_summary(self) -> list[dict[str, Any]]:
+        """Agrupa agroquimicos por category.name y calcula precio promedio."""
+
+        pipeline = [
+            {
+                "$group": {
+                    "_id": {"$ifNull": ["$category.name", "Sin categoria"]},
+                    "product_count": {"$sum": 1},
+                    "average_unit_price": {"$avg": {"$convert": {"input": "$unit_price", "to": "double", "onError": 0, "onNull": 0}}},
+                }
+            },
+            {
+                "$project": {
+                    "_id": 0,
+                    "category_name": "$_id",
+                    "product_count": 1,
+                    "average_unit_price": {"$round": ["$average_unit_price", 2]},
+                }
+            },
+            {"$sort": {"product_count": -1, "category_name": 1}},
+        ]
+        return await self.collection.aggregate(pipeline).to_list(length=None)
+
+    async def get_products_expiring_soon(self, days_ahead: int) -> list[dict[str, Any]]:
+        """Lista productos con vencimiento entre ahora y el limite indicado."""
+
+        now = datetime.now(timezone.utc)
+        deadline = now + timedelta(days=days_ahead)
+        pipeline = [
+            {
+                "$set": {
+                    "_expiration_date": {
+                        "$convert": {
+                            "input": {
+                                "$cond": [
+                                    {"$eq": [{"$type": "$expiration_date"}, "object"]},
+                                    {
+                                        "$let": {
+                                            "vars": {
+                                                "date_entry": {
+                                                    "$arrayElemAt": [
+                                                        {
+                                                            "$filter": {
+                                                                "input": {"$objectToArray": "$expiration_date"},
+                                                                "as": "entry",
+                                                                "cond": {"$eq": ["$$entry.k", {"$literal": "$date"}]},
+                                                            }
+                                                        },
+                                                        0,
+                                                    ]
+                                                }
+                                            },
+                                            "in": "$$date_entry.v",
+                                        }
+                                    },
+                                    "$expiration_date",
+                                ]
+                            },
+                            "to": "date",
+                            "onError": None,
+                            "onNull": None,
+                        }
+                    }
+                }
+            },
+            {"$match": {"_expiration_date": {"$gte": now, "$lte": deadline}}},
+            {
+                "$project": {
+                    "_id": {"$toString": "$_id"},
+                    "name": 1,
+                    "description": 1,
+                    "media_unit": 1,
+                    "unit_price": {"$convert": {"input": "$unit_price", "to": "double", "onError": 0, "onNull": 0}},
+                    "expiration_date": "$_expiration_date",
+                    "category": 1,
+                    "supplier": 1,
+                    "components": {"$ifNull": ["$components", []]},
+                }
+            },
+            {"$sort": {"expiration_date": 1, "name": 1}},
+        ]
+        return await self.collection.aggregate(pipeline).to_list(length=None)
+
+    async def get_supplier_summary(self) -> list[dict[str, Any]]:
+        """Agrupa agroquimicos por supplier.commercial_name."""
+
+        pipeline = [
+            {
+                "$group": {
+                    "_id": {
+                        "commercial_name": {"$ifNull": ["$supplier.commercial_name", "Sin proveedor"]},
+                        "ruc": {"$ifNull": ["$supplier.ruc", "Sin RUC"]},
+                    },
+                    "product_count": {"$sum": 1},
+                    "average_unit_price": {"$avg": {"$convert": {"input": "$unit_price", "to": "double", "onError": 0, "onNull": 0}}},
+                    "products": {"$push": "$name"},
+                }
+            },
+            {
+                "$project": {
+                    "_id": 0,
+                    "supplier_commercial_name": "$_id.commercial_name",
+                    "supplier_ruc": "$_id.ruc",
+                    "product_count": 1,
+                    "average_unit_price": {"$round": ["$average_unit_price", 2]},
+                    "products": 1,
+                }
+            },
+            {"$sort": {"product_count": -1, "supplier_commercial_name": 1}},
+        ]
+        return await self.collection.aggregate(pipeline).to_list(length=None)
