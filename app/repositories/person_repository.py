@@ -20,15 +20,20 @@ class PersonRepository:
         """Lista personas filtradas opcionalmente por identidad o rol."""
 
         match: dict[str, Any] = {}
-        if document:
-            match["document_number"] = document
-        if name:
+        
+        # Limpiamos los parámetros para descartar cadenas vacías enviadas por Swagger
+        if document and document.strip():
+            match["document_number"] = document.strip()
+
+        if name and name.strip():
+            clean_name = name.strip()
             match["$or"] = [
-                {"name": {"$regex": name, "$options": "i"}},
-                {"last_name": {"$regex": name, "$options": "i"}},
+                {"name": {"$regex": clean_name, "$options": "i"}},
+                {"last_name": {"$regex": clean_name, "$options": "i"}},
             ]
-        if role:
-            match["role"] = role
+
+        if role and role.strip():
+            match["role"] = role.strip()
 
         pipeline = [
             {"$match": match},
@@ -63,24 +68,43 @@ class PersonRepository:
         return await self.collection.aggregate(pipeline).to_list(length=None)
 
     async def get_location_summary(self) -> list[dict[str, Any]]:
-        """Cuenta personas agrupandolas por region o provincia de sus direcciones."""
+        """Cuenta personas agrupandolas por region o provincia consultando la coleccion ubigeo."""
 
         pipeline = [
-            {"$unwind": {"path": "$addresses", "preserveNullAndEmptyArrays": False}},
+            # 1. Cruzar 'person' con 'ubigeo' buscando match por ubigeo_code -> code
+            {
+                "$lookup": {
+                    "from": "ubigeo",
+                    "localField": "ubigeo_code",
+                    "foreignField": "code",
+                    "as": "ubigeo_info",
+                }
+            },
+            # 2. Desenrollar el arreglo de datos del lookup
+            {
+                "$unwind": {
+                    "path": "$ubigeo_info",
+                    "preserveNullAndEmptyArrays": False,
+                }
+            },
+            # 3. Mapear location priorizando 'region' o 'province'
             {
                 "$project": {
                     "location": {
-                        "$ifNull": ["$addresses.region", "$addresses.province"],
+                        "$ifNull": ["$ubigeo_info.region", "$ubigeo_info.province"],
                     }
                 }
             },
+            # 4. Excluir valores nulos o vacíos
             {"$match": {"location": {"$nin": [None, ""]}}},
+            # 5. Agrupar por location y calcular el total de personas
             {
                 "$group": {
                     "_id": "$location",
                     "person_count": {"$sum": 1},
                 }
             },
+            # 6. Salida limpia para FastAPI / Pydantic
             {"$project": {"_id": 0, "location": "$_id", "person_count": 1}},
             {"$sort": {"person_count": -1, "location": 1}},
         ]
