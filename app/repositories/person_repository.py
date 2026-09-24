@@ -20,8 +20,8 @@ class PersonRepository:
         """Lista personas filtradas opcionalmente por identidad o rol."""
 
         match: dict[str, Any] = {}
-        
-        # Limpiamos los parámetros para descartar cadenas vacías enviadas por Swagger
+
+        # Limpiar parámetros para descartar cadenas vacías de Swagger
         if document and document.strip():
             match["document_number"] = document.strip()
 
@@ -43,8 +43,10 @@ class PersonRepository:
                     "name": 1,
                     "last_name": 1,
                     "document": "$document_number",
-                    "contacts": {"$ifNull": ["$contacts", []]},
-                    "addresses": {"$ifNull": ["$addresses", []]},
+                    "phone": 1,
+                    "email": 1,
+                    "street": 1,
+                    "ubigeo_code": 1,
                     "role": 1,
                 }
             },
@@ -71,7 +73,7 @@ class PersonRepository:
         """Cuenta personas agrupandolas por region o provincia consultando la coleccion ubigeo."""
 
         pipeline = [
-            # 1. Cruzar 'person' con 'ubigeo' buscando match por ubigeo_code -> code
+            # 1. Cruzar 'person' con 'ubigeo' usando ubigeo_code -> code
             {
                 "$lookup": {
                     "from": "ubigeo",
@@ -80,14 +82,14 @@ class PersonRepository:
                     "as": "ubigeo_info",
                 }
             },
-            # 2. Desenrollar el arreglo de datos del lookup
+            # 2. Aplanar la lista devuelta por $lookup
             {
                 "$unwind": {
                     "path": "$ubigeo_info",
                     "preserveNullAndEmptyArrays": False,
                 }
             },
-            # 3. Mapear location priorizando 'region' o 'province'
+            # 3. Extraer la región o provincia
             {
                 "$project": {
                     "location": {
@@ -95,16 +97,16 @@ class PersonRepository:
                     }
                 }
             },
-            # 4. Excluir valores nulos o vacíos
+            # 4. Filtrar vacíos o nulos
             {"$match": {"location": {"$nin": [None, ""]}}},
-            # 5. Agrupar por location y calcular el total de personas
+            # 5. Agrupar y contar personas por ubicación
             {
                 "$group": {
                     "_id": "$location",
                     "person_count": {"$sum": 1},
                 }
             },
-            # 6. Salida limpia para FastAPI / Pydantic
+            # 6. Formato final de salida
             {"$project": {"_id": 0, "location": "$_id", "person_count": 1}},
             {"$sort": {"person_count": -1, "location": 1}},
         ]

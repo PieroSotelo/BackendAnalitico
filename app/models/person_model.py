@@ -14,8 +14,10 @@ class PersonResponse(BaseModel):
     name: str
     last_name: str
     document: Any | None = None
-    contacts: list[Any] = Field(default_factory=list)
-    addresses: list[Any] = Field(default_factory=list)
+    phone: str | None = None
+    email: str | None = None
+    street: str | None = None
+    ubigeo_code: str | None = None
     role: str
 
 
