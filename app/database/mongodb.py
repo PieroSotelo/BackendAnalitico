@@ -1,12 +1,13 @@
 """Cliente y dependencias de acceso asincrono a MongoDB."""
 
+import certifi
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 
 from app.config.settings import get_settings
 
 
 settings = get_settings()
-client = AsyncIOMotorClient(settings.mongo_uri)
+client = AsyncIOMotorClient(settings.mongo_uri, tlsCAFile=certifi.where())
 database = client[settings.database_name]
 
 
