@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 
@@ -11,6 +12,17 @@ class ProductRepository:
 
     def __init__(self, database: AsyncIOMotorDatabase, collection_name: str = "product") -> None:
         self.collection = database[collection_name]
+
+    async def get_product_by_id(self, product_id: str) -> dict[str, Any] | None:
+        """Busca el producto del catalogo por ObjectId o identificador textual."""
+
+        filters: list[dict[str, Any]] = [{"product_id": product_id}, {"code": product_id}]
+        if ObjectId.is_valid(product_id):
+            filters.insert(0, {"_id": ObjectId(product_id)})
+        return await self.collection.find_one(
+            {"$or": filters},
+            {"_id": 0, "name": 1, "category": 1, "unit_price": 1},
+        )
 
     async def get_category_summary(self) -> list[dict[str, Any]]:
         """Agrupa agroquimicos por category.name y calcula precio promedio."""
