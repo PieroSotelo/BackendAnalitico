@@ -7,7 +7,21 @@ from app.config.settings import get_settings
 
 
 settings = get_settings()
-client = AsyncIOMotorClient(settings.mongo_uri, tlsCAFile=certifi.where()) if settings.mongo_uri else None
+
+
+def _usa_tls(uri: str) -> bool:
+    """TLS solo para Atlas (mongodb+srv) o si la URI lo pide explicitamente."""
+    uri = uri.lower()
+    return uri.startswith("mongodb+srv://") or "tls=true" in uri or "ssl=true" in uri
+
+
+def _crear_cliente(uri: str) -> AsyncIOMotorClient:
+    if _usa_tls(uri):
+        return AsyncIOMotorClient(uri, tlsCAFile=certifi.where())
+    return AsyncIOMotorClient(uri)
+
+
+client = _crear_cliente(settings.mongo_uri) if settings.mongo_uri else None
 database = client[settings.database_name] if client else None
 
 

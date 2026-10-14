@@ -7,6 +7,58 @@ from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 
+def _lookup_stages() -> list[dict[str, Any]]:
+    """Resuelve category_id y supplier_id hacia category y supplier.
+
+    Compara ambos lados como texto, asi funciona con ObjectId y con string.
+    Si no hay coincidencia, usa el objeto embebido (si existe) o un valor por defecto.
+    """
+
+    return [
+        {
+            "$lookup": {
+                "from": "category",
+                "let": {"ref": "$category_id"},
+                "pipeline": [
+                    {"$match": {"$expr": {"$eq": [{"$toString": "$_id"}, {"$toString": "$$ref"}]}}},
+                    {"$project": {"_id": 0, "name": 1, "description": 1}},
+                ],
+                "as": "_category",
+            }
+        },
+        {
+            "$lookup": {
+                "from": "supplier",
+                "let": {"ref": "$supplier_id"},
+                "pipeline": [
+                    {"$match": {"$expr": {"$eq": [{"$toString": "$_id"}, {"$toString": "$$ref"}]}}},
+                    {"$project": {"_id": 0, "commercial_name": 1, "ruc": 1}},
+                ],
+                "as": "_supplier",
+            }
+        },
+        {
+            "$set": {
+                "category": {
+                    "$ifNull": [
+                        {"$first": "$_category"},
+                        "$category",
+                        {"name": "Sin categoria", "description": ""},
+                    ]
+                },
+                "supplier": {
+                    "$ifNull": [
+                        {"$first": "$_supplier"},
+                        "$supplier",
+                        {"commercial_name": "Sin proveedor", "ruc": ""},
+                    ]
+                },
+            }
+        },
+        {"$unset": ["_category", "_supplier"]},
+    ]
+
+
 class ProductRepository:
     """Ejecuta consultas analiticas sobre la coleccion product."""
 
@@ -28,6 +80,7 @@ class ProductRepository:
         """Agrupa agroquimicos por category.name y calcula precio promedio."""
 
         pipeline = [
+            *_lookup_stages(),
             {
                 "$group": {
                     "_id": {"$ifNull": ["$category.name", "Sin categoria"]},
@@ -90,6 +143,7 @@ class ProductRepository:
                 }
             },
             {"$match": {"_expiration_date": {"$gte": now, "$lte": deadline}}},
+            *_lookup_stages(),
             {
                 "$project": {
                     "_id": {"$toString": "$_id"},
@@ -111,6 +165,7 @@ class ProductRepository:
         """Agrupa agroquimicos por supplier.commercial_name."""
 
         pipeline = [
+            *_lookup_stages(),
             {
                 "$group": {
                     "_id": {
