@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     mongo_uri: str = ""
     database_name: str = "losqueensagro_db"
-    suppliers_collection: str = "suppliers"
+    suppliers_collection: str = "supplier"
     products_collection: str = "product"
     sql_server_connection_string: str = ""
     sql_sales_order_table: str = "sale_order"

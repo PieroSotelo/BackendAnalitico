@@ -10,9 +10,9 @@ class UbigeoResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    region: str
-    province: str
-    district: str
+    region: str | None = None
+    province: str | None = None
+    district: str | None = None
 
 
 class SupplierResponse(BaseModel):
@@ -23,8 +23,12 @@ class SupplierResponse(BaseModel):
     id: str = Field(alias="_id", description="Identificador MongoDB convertido a string")
     commercial_name: str
     ruc: str
-    location: UbigeoResponse
+    location: UbigeoResponse | None = None
     contacts: list[Any] = Field(default_factory=list)
+    phone: str | None = None
+    email: str | None = None
+    address: str | None = None
+    ubigeo_code: str | None = None
 
 
 class SupplierRegionSummary(BaseModel):

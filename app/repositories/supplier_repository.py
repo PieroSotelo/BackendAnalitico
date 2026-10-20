@@ -8,16 +8,35 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 class SupplierRepository:
     """Ejecuta consultas analiticas sin contener reglas de presentacion."""
 
-    def __init__(self, database: AsyncIOMotorDatabase, collection_name: str = "suppliers") -> None:
+    def __init__(self, database: AsyncIOMotorDatabase, collection_name: str = "supplier") -> None:
         self.collection = database[collection_name]
 
     async def get_supplier_distribution_by_region(self) -> list[dict[str, Any]]:
-        """Cuenta proveedores agrupandolos por location.region."""
+        """Cuenta proveedores agrupandolos por location.region o cruzando con ubigeo."""
 
         pipeline = [
             {
+                "$lookup": {
+                    "from": "ubigeo",
+                    "localField": "ubigeo_code",
+                    "foreignField": "code",
+                    "as": "ubigeo_info",
+                }
+            },
+            {
+                "$unwind": {
+                    "path": "$ubigeo_info",
+                    "preserveNullAndEmptyArrays": True,
+                }
+            },
+            {
                 "$project": {
-                    "region": {"$ifNull": ["$location.region", "Sin region"]},
+                    "region": {
+                        "$ifNull": [
+                            "$ubigeo_info.region",
+                            {"$ifNull": ["$location.region", "Sin region"]},
+                        ]
+                    },
                 }
             },
             {
@@ -32,13 +51,30 @@ class SupplierRepository:
         return await self.collection.aggregate(pipeline).to_list(length=None)
 
     async def get_supplier_distribution_by_contacts(self) -> list[dict[str, Any]]:
-        """Cuenta proveedores segun la cantidad de elementos de contacts."""
+        """Cuenta proveedores segun sus medios de contacto registrados."""
 
         pipeline = [
             {
                 "$project": {
                     "contacts_count": {
-                        "$size": {"$ifNull": ["$contacts", []]},
+                        "$cond": {
+                            "if": {"$isArray": "$contacts"},
+                            "then": {"$size": "$contacts"},
+                            "else": {
+                                "$size": {
+                                    "$filter": {
+                                        "input": ["$phone", "$email"],
+                                        "as": "c",
+                                        "cond": {
+                                            "$and": [
+                                                {"$ne": ["$$c", None]},
+                                                {"$ne": ["$$c", ""]},
+                                            ]
+                                        },
+                                    }
+                                }
+                            },
+                        }
                     }
                 }
             },
@@ -64,23 +100,60 @@ class SupplierRepository:
         ruc: str | None = None,
         commercial_name: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Lista suppliers proyectando solo identidad, ubicacion y contactos."""
+        """Lista suppliers proyectando identidad, ubicacion y contactos vinculados."""
 
         match: dict[str, Any] = {}
-        if ruc:
-            match["ruc"] = ruc
-        if commercial_name:
-            match["commercial_name"] = {"$regex": commercial_name, "$options": "i"}
+        if ruc and ruc.strip():
+            match["ruc"] = ruc.strip()
+        if commercial_name and commercial_name.strip():
+            match["commercial_name"] = {"$regex": commercial_name.strip(), "$options": "i"}
 
         pipeline = [
             {"$match": match},
+            {
+                "$lookup": {
+                    "from": "ubigeo",
+                    "localField": "ubigeo_code",
+                    "foreignField": "code",
+                    "as": "ubigeo_info",
+                }
+            },
+            {
+                "$unwind": {
+                    "path": "$ubigeo_info",
+                    "preserveNullAndEmptyArrays": True,
+                }
+            },
             {
                 "$project": {
                     "_id": {"$toString": "$_id"},
                     "commercial_name": 1,
                     "ruc": 1,
-                    "location": 1,
-                    "contacts": {"$ifNull": ["$contacts", []]},
+                    "phone": 1,
+                    "email": 1,
+                    "address": 1,
+                    "ubigeo_code": 1,
+                    "location": {
+                        "$cond": {
+                            "if": {"$ifNull": ["$location", False]},
+                            "then": "$location",
+                            "else": {
+                                "region": "$ubigeo_info.region",
+                                "province": "$ubigeo_info.province",
+                                "district": "$ubigeo_info.district",
+                            },
+                        }
+                    },
+                    "contacts": {
+                        "$cond": {
+                            "if": {"$isArray": "$contacts"},
+                            "then": "$contacts",
+                            "else": [
+                                {"type": "phone", "value": "$phone"},
+                                {"type": "email", "value": "$email"},
+                            ],
+                        }
+                    },
                 }
             },
             {"$sort": {"commercial_name": 1, "ruc": 1}},
