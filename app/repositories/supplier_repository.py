@@ -159,3 +159,92 @@ class SupplierRepository:
             {"$sort": {"commercial_name": 1, "ruc": 1}},
         ]
         return await self.collection.aggregate(pipeline).to_list(length=None)
+
+    async def get_contact_coverage_summary(self) -> list[dict[str, Any]]:
+        pipeline = [
+            {
+                "$project": {
+                    "has_phone": {"$ne": [{"$ifNull": ["$phone", ""]}, ""]},
+                    "has_email": {"$ne": [{"$ifNull": ["$email", ""]}, ""]},
+                }
+            },
+            {
+                "$project": {
+                    "contact_status": {
+                        "$switch": {
+                            "branches": [
+                                {
+                                    "case": {"$and": ["$has_phone", "$has_email"]},
+                                    "then": "telefono_y_correo",
+                                },
+                                {"case": "$has_phone", "then": "solo_telefono"},
+                                {"case": "$has_email", "then": "solo_correo"},
+                            ],
+                            "default": "sin_contacto",
+                        }
+                    }
+                }
+            },
+            {"$group": {"_id": "$contact_status", "supplier_count": {"$sum": 1}}},
+            {"$project": {"_id": 0, "contact_status": "$_id", "supplier_count": 1}},
+            {"$sort": {"contact_status": 1}},
+        ]
+        return await self.collection.aggregate(pipeline).to_list(length=None)
+
+    async def get_province_summary(self) -> list[dict[str, Any]]:
+        pipeline = [
+            {
+                "$lookup": {
+                    "from": "ubigeo",
+                    "localField": "ubigeo_code",
+                    "foreignField": "code",
+                    "as": "ubigeo_info",
+                }
+            },
+            {"$unwind": {"path": "$ubigeo_info", "preserveNullAndEmptyArrays": True}},
+            {
+                "$project": {
+                    "province": {
+                        "$ifNull": [
+                            "$ubigeo_info.province",
+                            {"$ifNull": ["$location.province", "Sin provincia"]},
+                        ]
+                    }
+                }
+            },
+            {"$group": {"_id": "$province", "supplier_count": {"$sum": 1}}},
+            {"$project": {"_id": 0, "province": "$_id", "supplier_count": 1}},
+            {"$sort": {"supplier_count": -1, "province": 1}},
+        ]
+        return await self.collection.aggregate(pipeline).to_list(length=None)
+
+    async def get_completeness_summary(self) -> list[dict[str, Any]]:
+        pipeline = [
+            {
+                "$project": {
+                    "complete": {
+                        "$and": [
+                            {"$ne": [{"$ifNull": ["$ruc", ""]}, ""]},
+                            {"$ne": [{"$ifNull": ["$address", ""]}, ""]},
+                            {
+                                "$or": [
+                                    {"$ne": [{"$ifNull": ["$phone", ""]}, ""]},
+                                    {"$ne": [{"$ifNull": ["$email", ""]}, ""]},
+                                ]
+                            },
+                        ]
+                    }
+                }
+            },
+            {
+                "$project": {
+                    "profile_status": {
+                        "$cond": ["$complete", "completo", "incompleto"]
+                    }
+                }
+            },
+            {"$group": {"_id": "$profile_status", "supplier_count": {"$sum": 1}}},
+            {"$project": {"_id": 0, "profile_status": "$_id", "supplier_count": 1}},
+            {"$sort": {"profile_status": 1}},
+        ]
+        return await self.collection.aggregate(pipeline).to_list(length=None)

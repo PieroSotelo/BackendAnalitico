@@ -8,7 +8,10 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.config.settings import get_settings
 from app.database.mongodb import get_database
 from app.models.supplier_model import (
+    SupplierCompletenessSummary,
+    SupplierContactCoverageSummary,
     SupplierContactsSummary,
+    SupplierProvinceSummary,
     SupplierRegionSummary,
     SupplierResponse,
 )
@@ -71,3 +74,30 @@ async def get_suppliers(
     """Consulta suppliers filtrados por RUC o nombre comercial."""
 
     return await service.get_suppliers(ruc, commercial_name)
+
+
+@router.get("/contact-coverage-summary", response_model=list[SupplierContactCoverageSummary])
+async def get_contact_coverage_summary(
+    service: SupplierService = Depends(get_supplier_service),
+) -> list[SupplierContactCoverageSummary]:
+    """Resume la disponibilidad de telefono y correo."""
+
+    return await service.get_contact_coverage_summary()
+
+
+@router.get("/province-summary", response_model=list[SupplierProvinceSummary])
+async def get_province_summary(
+    service: SupplierService = Depends(get_supplier_service),
+) -> list[SupplierProvinceSummary]:
+    """Agrupa proveedores por provincia."""
+
+    return await service.get_province_summary()
+
+
+@router.get("/completeness-summary", response_model=list[SupplierCompletenessSummary])
+async def get_completeness_summary(
+    service: SupplierService = Depends(get_supplier_service),
+) -> list[SupplierCompletenessSummary]:
+    """Resume la completitud del perfil del proveedor."""
+
+    return await service.get_completeness_summary()

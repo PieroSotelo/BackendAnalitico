@@ -1,7 +1,10 @@
 """Reglas de negocio para los reportes analiticos de suppliers."""
 
 from app.models.supplier_model import (
+    SupplierCompletenessSummary,
+    SupplierContactCoverageSummary,
     SupplierContactsSummary,
+    SupplierProvinceSummary,
     SupplierRegionSummary,
     SupplierResponse,
 )
@@ -35,3 +38,15 @@ class SupplierService:
 
         rows = await self.repository.get_suppliers_by_identity(ruc, commercial_name)
         return [SupplierResponse.model_validate(row) for row in rows]
+
+    async def get_contact_coverage_summary(self) -> list[SupplierContactCoverageSummary]:
+        rows = await self.repository.get_contact_coverage_summary()
+        return [SupplierContactCoverageSummary.model_validate(row) for row in rows]
+
+    async def get_province_summary(self) -> list[SupplierProvinceSummary]:
+        rows = await self.repository.get_province_summary()
+        return [SupplierProvinceSummary.model_validate(row) for row in rows]
+
+    async def get_completeness_summary(self) -> list[SupplierCompletenessSummary]:
+        rows = await self.repository.get_completeness_summary()
+        return [SupplierCompletenessSummary.model_validate(row) for row in rows]

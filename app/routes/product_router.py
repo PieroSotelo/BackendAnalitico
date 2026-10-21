@@ -9,6 +9,9 @@ from app.database.mongodb import get_database
 from app.models.product_model import (
     ExpiringProductResponse,
     ProductCategorySummary,
+    ProductExpirationSummary,
+    ProductInventorySummary,
+    ProductPriceRangeSummary,
     ProductSupplierSummary,
 )
 from app.repositories.product_repository import ProductRepository
@@ -67,3 +70,35 @@ async def get_supplier_summary(
     """Consulta la distribucion de productos por proveedor."""
 
     return await service.get_supplier_summary()
+
+
+@router.get("/price-range-summary", response_model=list[ProductPriceRangeSummary])
+async def get_price_range_summary(
+    service: ProductService = Depends(get_product_service),
+) -> list[ProductPriceRangeSummary]:
+    """Agrupa productos por rangos de precio."""
+
+    return await service.get_price_range_summary()
+
+
+@router.get(
+    "/inventory-summary",
+    response_model=list[ProductInventorySummary],
+    summary="Resumen de inventario por estado",
+    description="Agrupa productos por state y calcula cantidades disponibles.",
+)
+async def get_inventory_summary(
+    service: ProductService = Depends(get_product_service),
+) -> list[ProductInventorySummary]:
+    """Resume cantidad de productos e inventario por estado."""
+
+    return await service.get_inventory_summary()
+
+
+@router.get("/expiration-summary", response_model=list[ProductExpirationSummary])
+async def get_expiration_summary(
+    service: ProductService = Depends(get_product_service),
+) -> list[ProductExpirationSummary]:
+    """Resume productos vencidos, vigentes o sin fecha."""
+
+    return await service.get_expiration_summary()

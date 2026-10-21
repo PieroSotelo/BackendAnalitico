@@ -20,7 +20,26 @@ def _lookup_stages() -> list[dict[str, Any]]:
                 "from": "category",
                 "let": {"ref": "$category_id"},
                 "pipeline": [
-                    {"$match": {"$expr": {"$eq": [{"$toString": "$_id"}, {"$toString": "$$ref"}]}}},
+                    {
+                        "$match": {
+                            "$expr": {
+                                "$or": [
+                                    {
+                                        "$eq": [
+                                            {"$toString": "$_id"},
+                                            {"$toString": "$$ref"},
+                                        ]
+                                    },
+                                    {
+                                        "$eq": [
+                                            {"$toString": "$id"},
+                                            {"$toString": "$$ref"},
+                                        ]
+                                    },
+                                ]
+                            }
+                        }
+                    },
                     {"$project": {"_id": 0, "name": 1, "description": 1}},
                 ],
                 "as": "_category",
@@ -151,10 +170,13 @@ class ProductRepository:
                     "description": 1,
                     "media_unit": 1,
                     "unit_price": {"$convert": {"input": "$unit_price", "to": "double", "onError": 0, "onNull": 0}},
+                    "quantity": {"$convert": {"input": "$quantity", "to": "int", "onError": 0, "onNull": 0}},
                     "expiration_date": "$_expiration_date",
+                    "state": {"$ifNull": ["$state", "A"]},
+                    "created_date": 1,
+                    "updated_date": 1,
                     "category": 1,
                     "supplier": 1,
-                    "components": {"$ifNull": ["$components", []]},
                 }
             },
             {"$sort": {"expiration_date": 1, "name": 1}},
@@ -188,5 +210,138 @@ class ProductRepository:
                 }
             },
             {"$sort": {"product_count": -1, "supplier_commercial_name": 1}},
+        ]
+        return await self.collection.aggregate(pipeline).to_list(length=None)
+
+    async def get_price_range_summary(self) -> list[dict[str, Any]]:
+        pipeline = [
+            {
+                "$set": {
+                    "_price": {
+                        "$convert": {
+                            "input": "$unit_price",
+                            "to": "double",
+                            "onError": 0,
+                            "onNull": 0,
+                        }
+                    }
+                }
+            },
+            {
+                "$project": {
+                    "price_range": {
+                        "$switch": {
+                            "branches": [
+                                {"case": {"$lt": ["$_price", 50]}, "then": "0-49.99"},
+                                {"case": {"$lt": ["$_price", 100]}, "then": "50-99.99"},
+                                {"case": {"$lt": ["$_price", 500]}, "then": "100-499.99"},
+                            ],
+                            "default": "500 a mas",
+                        }
+                    }
+                }
+            },
+            {"$group": {"_id": "$price_range", "product_count": {"$sum": 1}}},
+            {"$project": {"_id": 0, "price_range": "$_id", "product_count": 1}},
+            {"$sort": {"price_range": 1}},
+        ]
+        return await self.collection.aggregate(pipeline).to_list(length=None)
+
+    async def get_inventory_summary(self) -> list[dict[str, Any]]:
+        pipeline = [
+            {
+                "$set": {
+                    "_quantity": {
+                        "$convert": {
+                            "input": "$quantity",
+                            "to": "int",
+                            "onError": 0,
+                            "onNull": 0,
+                        }
+                    },
+                    "_state": {"$ifNull": ["$state", "A"]},
+                }
+            },
+            {
+                "$group": {
+                    "_id": "$_state",
+                    "product_count": {"$sum": 1},
+                    "total_quantity": {"$sum": "$_quantity"},
+                    "average_quantity": {"$avg": "$_quantity"},
+                }
+            },
+            {
+                "$project": {
+                    "_id": 0,
+                    "state": "$_id",
+                    "product_count": 1,
+                    "total_quantity": 1,
+                    "average_quantity": {"$round": ["$average_quantity", 2]},
+                }
+            },
+            {"$sort": {"state": 1}},
+        ]
+        return await self.collection.aggregate(pipeline).to_list(length=None)
+
+    async def get_expiration_summary(self) -> list[dict[str, Any]]:
+        pipeline = [
+            {
+                "$set": {
+                    "_expiration": {
+                        "$convert": {
+                            "input": {
+                                "$cond": [
+                                    {"$eq": [{"$type": "$expiration_date"}, "object"]},
+                                    {
+                                        "$let": {
+                                            "vars": {
+                                                "date_entry": {
+                                                    "$arrayElemAt": [
+                                                        {
+                                                            "$filter": {
+                                                                "input": {"$objectToArray": "$expiration_date"},
+                                                                "as": "entry",
+                                                                "cond": {"$eq": ["$$entry.k", {"$literal": "$date"}]},
+                                                            }
+                                                        },
+                                                        0,
+                                                    ]
+                                                }
+                                            },
+                                            "in": "$$date_entry.v",
+                                        }
+                                    },
+                                    "$expiration_date",
+                                ]
+                            },
+                            "to": "date",
+                            "onError": None,
+                            "onNull": None,
+                        }
+                    }
+                }
+            },
+            {
+                "$project": {
+                    "status": {
+                        "$switch": {
+                            "branches": [
+                                {
+                                    "case": {"$eq": ["$_expiration", None]},
+                                    "then": "sin_fecha",
+                                },
+                                {
+                                    "case": {"$lt": ["$_expiration", "$$NOW"]},
+                                    "then": "vencido",
+                                },
+                            ],
+                            "default": "vigente",
+                        }
+                    }
+                }
+            },
+            {"$group": {"_id": "$status", "product_count": {"$sum": 1}}},
+            {"$project": {"_id": 0, "status": "$_id", "product_count": 1}},
+            {"$sort": {"status": 1}},
         ]
         return await self.collection.aggregate(pipeline).to_list(length=None)

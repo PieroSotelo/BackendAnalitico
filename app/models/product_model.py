@@ -34,10 +34,13 @@ class ProductResponse(BaseModel):
     description: str | None = None
     media_unit: str
     unit_price: float = Field(ge=0)
+    quantity: int = Field(ge=0)
     expiration_date: datetime
+    state: str
+    created_date: datetime | None = None
+    updated_date: datetime | None = None
     category: ProductCategoryResponse
     supplier: ProductSupplierResponse
-    components: list[str] = Field(default_factory=list)
 
 
 class ProductCategorySummary(BaseModel):
@@ -60,3 +63,20 @@ class ProductSupplierSummary(BaseModel):
     product_count: int = Field(ge=0)
     average_unit_price: float = Field(ge=0)
     products: list[str] = Field(default_factory=list)
+
+
+class ProductPriceRangeSummary(BaseModel):
+    price_range: str
+    product_count: int = Field(ge=0)
+
+
+class ProductInventorySummary(BaseModel):
+    state: str
+    product_count: int = Field(ge=0)
+    total_quantity: int = Field(ge=0)
+    average_quantity: float = Field(ge=0)
+
+
+class ProductExpirationSummary(BaseModel):
+    status: str
+    product_count: int = Field(ge=0)

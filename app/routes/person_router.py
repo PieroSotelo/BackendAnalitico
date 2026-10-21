@@ -7,8 +7,11 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.database.mongodb import get_database
 from app.models.person_model import (
+    PersonContactSummary,
+    PersonDocumentSummary,
     PersonLocationSummary,
     PersonResponse,
+    PersonRoleLocationSummary,
     PersonRoleSummary,
 )
 from app.repositories.person_repository import PersonRepository
@@ -69,3 +72,30 @@ async def get_persons(
     """Consulta personas filtradas opcionalmente por identidad o rol."""
 
     return await service.get_persons(document, name, role)
+
+
+@router.get("/contact-summary", response_model=list[PersonContactSummary])
+async def get_contact_summary(
+    service: PersonService = Depends(get_person_service),
+) -> list[PersonContactSummary]:
+    """Resume la disponibilidad de telefono y correo."""
+
+    return await service.get_contact_summary()
+
+
+@router.get("/role-location-summary", response_model=list[PersonRoleLocationSummary])
+async def get_role_location_summary(
+    service: PersonService = Depends(get_person_service),
+) -> list[PersonRoleLocationSummary]:
+    """Agrupa personas por rol y region."""
+
+    return await service.get_role_location_summary()
+
+
+@router.get("/document-summary", response_model=list[PersonDocumentSummary])
+async def get_document_summary(
+    service: PersonService = Depends(get_person_service),
+) -> list[PersonDocumentSummary]:
+    """Resume la disponibilidad de documentos de identidad."""
+
+    return await service.get_document_summary()

@@ -33,3 +33,19 @@ class PersonLocationSummary(BaseModel):
 
     location: str
     person_count: int = Field(ge=0)
+
+
+class PersonContactSummary(BaseModel):
+    contact_status: str
+    person_count: int = Field(ge=0)
+
+
+class PersonRoleLocationSummary(BaseModel):
+    role: str
+    location: str
+    person_count: int = Field(ge=0)
+
+
+class PersonDocumentSummary(BaseModel):
+    document_status: str
+    person_count: int = Field(ge=0)

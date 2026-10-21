@@ -1,8 +1,11 @@
 """Reglas de negocio para las consultas de persons."""
 
 from app.models.person_model import (
+    PersonContactSummary,
+    PersonDocumentSummary,
     PersonLocationSummary,
     PersonResponse,
+    PersonRoleLocationSummary,
     PersonRoleSummary,
 )
 from app.repositories.person_repository import PersonRepository
@@ -36,3 +39,15 @@ class PersonService:
 
         rows = await self.repository.get_location_summary()
         return [PersonLocationSummary.model_validate(row) for row in rows]
+
+    async def get_contact_summary(self) -> list[PersonContactSummary]:
+        rows = await self.repository.get_contact_summary()
+        return [PersonContactSummary.model_validate(row) for row in rows]
+
+    async def get_role_location_summary(self) -> list[PersonRoleLocationSummary]:
+        rows = await self.repository.get_role_location_summary()
+        return [PersonRoleLocationSummary.model_validate(row) for row in rows]
+
+    async def get_document_summary(self) -> list[PersonDocumentSummary]:
+        rows = await self.repository.get_document_summary()
+        return [PersonDocumentSummary.model_validate(row) for row in rows]

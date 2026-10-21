@@ -43,3 +43,18 @@ class SupplierContactsSummary(BaseModel):
 
     contacts_count: int = Field(ge=0)
     supplier_count: int = Field(ge=0)
+
+
+class SupplierContactCoverageSummary(BaseModel):
+    contact_status: str
+    supplier_count: int = Field(ge=0)
+
+
+class SupplierProvinceSummary(BaseModel):
+    province: str
+    supplier_count: int = Field(ge=0)
+
+
+class SupplierCompletenessSummary(BaseModel):
+    profile_status: str
+    supplier_count: int = Field(ge=0)

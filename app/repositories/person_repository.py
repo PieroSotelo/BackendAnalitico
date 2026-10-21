@@ -111,3 +111,87 @@ class PersonRepository:
             {"$sort": {"person_count": -1, "location": 1}},
         ]
         return await self.collection.aggregate(pipeline).to_list(length=None)
+
+    async def get_contact_summary(self) -> list[dict[str, Any]]:
+        pipeline = [
+            {
+                "$project": {
+                    "has_phone": {"$ne": [{"$ifNull": ["$phone", ""]}, ""]},
+                    "has_email": {"$ne": [{"$ifNull": ["$email", ""]}, ""]},
+                }
+            },
+            {
+                "$project": {
+                    "contact_status": {
+                        "$switch": {
+                            "branches": [
+                                {
+                                    "case": {"$and": ["$has_phone", "$has_email"]},
+                                    "then": "telefono_y_correo",
+                                },
+                                {"case": "$has_phone", "then": "solo_telefono"},
+                                {"case": "$has_email", "then": "solo_correo"},
+                            ],
+                            "default": "sin_contacto",
+                        }
+                    }
+                }
+            },
+            {"$group": {"_id": "$contact_status", "person_count": {"$sum": 1}}},
+            {"$project": {"_id": 0, "contact_status": "$_id", "person_count": 1}},
+            {"$sort": {"contact_status": 1}},
+        ]
+        return await self.collection.aggregate(pipeline).to_list(length=None)
+
+    async def get_role_location_summary(self) -> list[dict[str, Any]]:
+        pipeline = [
+            {
+                "$lookup": {
+                    "from": "ubigeo",
+                    "localField": "ubigeo_code",
+                    "foreignField": "code",
+                    "as": "ubigeo_info",
+                }
+            },
+            {"$unwind": {"path": "$ubigeo_info", "preserveNullAndEmptyArrays": True}},
+            {
+                "$group": {
+                    "_id": {
+                        "role": {"$ifNull": ["$role", "Sin rol"]},
+                        "location": {
+                            "$ifNull": ["$ubigeo_info.region", "Sin ubicacion"]
+                        },
+                    },
+                    "person_count": {"$sum": 1},
+                }
+            },
+            {
+                "$project": {
+                    "_id": 0,
+                    "role": "$_id.role",
+                    "location": "$_id.location",
+                    "person_count": 1,
+                }
+            },
+            {"$sort": {"person_count": -1, "role": 1, "location": 1}},
+        ]
+        return await self.collection.aggregate(pipeline).to_list(length=None)
+
+    async def get_document_summary(self) -> list[dict[str, Any]]:
+        pipeline = [
+            {
+                "$project": {
+                    "document_status": {
+                        "$cond": [
+                            {"$ne": [{"$ifNull": ["$document_number", ""]}, ""]},
+                            "con_documento",
+                            "sin_documento",
+                        ]
+                    }
+                }
+            },
+            {"$group": {"_id": "$document_status", "person_count": {"$sum": 1}}},
+            {"$project": {"_id": 0, "document_status": "$_id", "person_count": 1}},
+            {"$sort": {"document_status": 1}},
+        ]
+        return await self.collection.aggregate(pipeline).to_list(length=None)
