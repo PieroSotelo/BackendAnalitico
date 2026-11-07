@@ -1,4 +1,4 @@
-"""Configuracion centralizada de la aplicacion."""
+"""Centralized application configuration settings."""
 
 from functools import lru_cache
 
@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Variables de entorno utilizadas por el modulo de suppliers."""
+    """Environment variables and application settings."""
 
     mongo_uri: str = ""
     database_name: str = "losqueensagro_db"
@@ -22,6 +22,9 @@ class Settings(BaseSettings):
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    """Devuelve una unica instancia cacheada de la configuracion."""
+    """Retrieves a cached singleton instance of the application settings.
 
+    Returns:
+        Settings: The application settings instance.
+    """
     return Settings()

@@ -1,4 +1,4 @@
-"""Modelos Pydantic para el documento maestro person."""
+"""Pydantic models for the person master entity."""
 
 from typing import Any
 
@@ -6,11 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class PersonResponse(BaseModel):
-    """Representacion publica del documento person."""
+    """Public representation of a person record."""
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
-    id: str = Field(alias="_id", description="Identificador MongoDB convertido a string")
+    id: str = Field(alias="_id", description="MongoDB identifier converted to string")
     name: str
     last_name: str
     document: Any | None = None
@@ -22,30 +22,36 @@ class PersonResponse(BaseModel):
 
 
 class PersonRoleSummary(BaseModel):
-    """Cantidad de personas agrupadas por rol."""
+    """Aggregated count of persons grouped by role."""
 
     role: str
     person_count: int = Field(ge=0)
 
 
 class PersonLocationSummary(BaseModel):
-    """Cantidad de personas agrupadas por region o provincia."""
+    """Aggregated count of persons grouped by region or province."""
 
     location: str
     person_count: int = Field(ge=0)
 
 
 class PersonContactSummary(BaseModel):
+    """Aggregated count of persons by contact channel availability."""
+
     contact_status: str
     person_count: int = Field(ge=0)
 
 
 class PersonRoleLocationSummary(BaseModel):
+    """Aggregated count of persons grouped by role and location."""
+
     role: str
     location: str
     person_count: int = Field(ge=0)
 
 
 class PersonDocumentSummary(BaseModel):
+    """Aggregated count of persons by identity document status."""
+
     document_status: str
     person_count: int = Field(ge=0)

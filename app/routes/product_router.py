@@ -1,4 +1,4 @@
-"""Endpoints HTTP de analitica para product."""
+"""HTTP endpoints for product analytics."""
 
 from typing import Annotated
 
@@ -15,18 +15,30 @@ from app.models.product_model import (
     ProductSupplierSummary,
 )
 from app.repositories.product_repository import ProductRepository
-from app.services.product_service import ProductService
+from app.services.analytics.product_service import (
+    DEFAULT_EXPIRATION_DAYS,
+    ProductAnalyticsService,
+)
 
+MIN_EXPIRATION_DAYS = 1
+MAX_EXPIRATION_DAYS = 3650
 
 router = APIRouter(prefix="/products/analytics", tags=["Products"])
 
 
 def get_product_service(
     database: Annotated[AsyncIOMotorDatabase, Depends(get_database)],
-) -> ProductService:
-    """Construye el servicio usando la coleccion product."""
+) -> ProductAnalyticsService:
+    """Builds the product analytics service using the database dependency.
 
-    return ProductService(ProductRepository(database, "product"))
+    Args:
+        database: Active MongoDB database connection.
+
+    Returns:
+        ProductAnalyticsService: Configured product analytics service instance.
+    """
+    repository = ProductRepository(database)
+    return ProductAnalyticsService(repository)
 
 
 @router.get(
@@ -36,10 +48,16 @@ def get_product_service(
     description="Agrupa productos por category.name y calcula el precio promedio.",
 )
 async def get_category_summary(
-    service: ProductService = Depends(get_product_service),
+    service: ProductAnalyticsService = Depends(get_product_service),
 ) -> list[ProductCategorySummary]:
-    """Consulta la distribucion de productos por categoria."""
+    """Retrieves distribution of products and average price by category.
 
+    Args:
+        service: Injected product analytics service.
+
+    Returns:
+        list[ProductCategorySummary]: Category summary indicators.
+    """
     return await service.get_category_summary()
 
 
@@ -50,11 +68,25 @@ async def get_category_summary(
     description="Lista productos cuya expiration_date esta dentro del periodo indicado.",
 )
 async def get_expiring_products(
-    days_ahead: Annotated[int, Query(ge=1, le=3650, description="Dias desde hoy para buscar vencimientos")] = 30,
-    service: ProductService = Depends(get_product_service),
+    days_ahead: Annotated[
+        int,
+        Query(
+            ge=MIN_EXPIRATION_DAYS,
+            le=MAX_EXPIRATION_DAYS,
+            description="Dias desde hoy para buscar vencimientos",
+        ),
+    ] = DEFAULT_EXPIRATION_DAYS,
+    service: ProductAnalyticsService = Depends(get_product_service),
 ) -> list[ExpiringProductResponse]:
-    """Consulta productos que venceran pronto."""
+    """Retrieves products expiring within the specified number of days.
 
+    Args:
+        days_ahead: Window in days to search for expiring products.
+        service: Injected product analytics service.
+
+    Returns:
+        list[ExpiringProductResponse]: List of expiring products.
+    """
     return await service.get_products_expiring_soon(days_ahead)
 
 
@@ -65,19 +97,36 @@ async def get_expiring_products(
     description="Agrupa productos por supplier.commercial_name.",
 )
 async def get_supplier_summary(
-    service: ProductService = Depends(get_product_service),
+    service: ProductAnalyticsService = Depends(get_product_service),
 ) -> list[ProductSupplierSummary]:
-    """Consulta la distribucion de productos por proveedor."""
+    """Retrieves distribution of products and average prices by supplier.
 
+    Args:
+        service: Injected product analytics service.
+
+    Returns:
+        list[ProductSupplierSummary]: Supplier summary indicators.
+    """
     return await service.get_supplier_summary()
 
 
-@router.get("/price-range-summary", response_model=list[ProductPriceRangeSummary])
+@router.get(
+    "/price-range-summary",
+    response_model=list[ProductPriceRangeSummary],
+    summary="Resumen de productos por rango de precio",
+    description="Agrupa productos por rangos de precio.",
+)
 async def get_price_range_summary(
-    service: ProductService = Depends(get_product_service),
+    service: ProductAnalyticsService = Depends(get_product_service),
 ) -> list[ProductPriceRangeSummary]:
-    """Agrupa productos por rangos de precio."""
+    """Retrieves distribution of products across standard price tiers.
 
+    Args:
+        service: Injected product analytics service.
+
+    Returns:
+        list[ProductPriceRangeSummary]: Price range indicators.
+    """
     return await service.get_price_range_summary()
 
 
@@ -88,17 +137,34 @@ async def get_price_range_summary(
     description="Agrupa productos por state y calcula cantidades disponibles.",
 )
 async def get_inventory_summary(
-    service: ProductService = Depends(get_product_service),
+    service: ProductAnalyticsService = Depends(get_product_service),
 ) -> list[ProductInventorySummary]:
-    """Resume cantidad de productos e inventario por estado."""
+    """Retrieves inventory counts and average quantities grouped by state.
 
+    Args:
+        service: Injected product analytics service.
+
+    Returns:
+        list[ProductInventorySummary]: Inventory state indicators.
+    """
     return await service.get_inventory_summary()
 
 
-@router.get("/expiration-summary", response_model=list[ProductExpirationSummary])
+@router.get(
+    "/expiration-summary",
+    response_model=list[ProductExpirationSummary],
+    summary="Resumen de productos por estado de vencimiento",
+    description="Resume productos vencidos, vigentes o sin fecha.",
+)
 async def get_expiration_summary(
-    service: ProductService = Depends(get_product_service),
+    service: ProductAnalyticsService = Depends(get_product_service),
 ) -> list[ProductExpirationSummary]:
-    """Resume productos vencidos, vigentes o sin fecha."""
+    """Retrieves distribution of products by expiration status.
 
+    Args:
+        service: Injected product analytics service.
+
+    Returns:
+        list[ProductExpirationSummary]: Expiration status indicators.
+    """
     return await service.get_expiration_summary()

@@ -1,4 +1,4 @@
-"""Endpoints HTTP de analitica para suppliers."""
+"""HTTP endpoints for supplier analytics."""
 
 from typing import Annotated
 
@@ -16,20 +16,25 @@ from app.models.supplier_model import (
     SupplierResponse,
 )
 from app.repositories.supplier_repository import SupplierRepository
-from app.services.supplier_service import SupplierService
-
+from app.services.analytics.supplier_service import SupplierAnalyticsService
 
 router = APIRouter(prefix="/suppliers/analytics", tags=["Suppliers"])
 
 
 def get_supplier_service(
     database: Annotated[AsyncIOMotorDatabase, Depends(get_database)],
-) -> SupplierService:
-    """Construye el servicio usando la base de datos de la aplicacion."""
+) -> SupplierAnalyticsService:
+    """Builds the supplier analytics service using the database dependency.
 
+    Args:
+        database: Active MongoDB database connection.
+
+    Returns:
+        SupplierAnalyticsService: Configured supplier analytics service instance.
+    """
     settings = get_settings()
     repository = SupplierRepository(database, settings.suppliers_collection)
-    return SupplierService(repository)
+    return SupplierAnalyticsService(repository)
 
 
 @router.get(
@@ -39,10 +44,16 @@ def get_supplier_service(
     description="Cuenta proveedores agrupados por location.region.",
 )
 async def get_region_summary(
-    service: SupplierService = Depends(get_supplier_service),
+    service: SupplierAnalyticsService = Depends(get_supplier_service),
 ) -> list[SupplierRegionSummary]:
-    """Consulta la distribucion geografica de suppliers."""
+    """Retrieves distribution of suppliers by geographic region.
 
+    Args:
+        service: Injected supplier analytics service.
+
+    Returns:
+        list[SupplierRegionSummary]: Regional supplier counts.
+    """
     return await service.get_region_distribution()
 
 
@@ -53,10 +64,16 @@ async def get_region_summary(
     description="Agrupa proveedores segun la cantidad de elementos en contacts.",
 )
 async def get_contacts_summary(
-    service: SupplierService = Depends(get_supplier_service),
+    service: SupplierAnalyticsService = Depends(get_supplier_service),
 ) -> list[SupplierContactsSummary]:
-    """Consulta la distribucion de contactos registrados."""
+    """Retrieves distribution of suppliers by number of registered contacts.
 
+    Args:
+        service: Injected supplier analytics service.
+
+    Returns:
+        list[SupplierContactsSummary]: Contact count distribution.
+    """
     return await service.get_contacts_distribution()
 
 
@@ -64,40 +81,81 @@ async def get_contacts_summary(
     "/suppliers",
     response_model=list[SupplierResponse],
     summary="Listado de suppliers por identidad",
-    description="Lista suppliers proyectando RUC, nombre comercial, ubicacion y contactos. El esquema supplier no contiene un campo de estado activo.",
+    description="Lista suppliers proyectando RUC, nombre comercial, ubicacion y contactos.",
 )
 async def get_suppliers(
     ruc: Annotated[str | None, Query(description="Filtrar por RUC exacto")] = None,
     commercial_name: Annotated[str | None, Query(description="Buscar por nombre comercial")] = None,
-    service: SupplierService = Depends(get_supplier_service),
+    service: SupplierAnalyticsService = Depends(get_supplier_service),
 ) -> list[SupplierResponse]:
-    """Consulta suppliers filtrados por RUC o nombre comercial."""
+    """Retrieves suppliers matching optional RUC or commercial name filters.
 
+    Args:
+        ruc: Optional exact RUC filter.
+        commercial_name: Optional commercial name search substring.
+        service: Injected supplier analytics service.
+
+    Returns:
+        list[SupplierResponse]: Matching supplier records.
+    """
     return await service.get_suppliers(ruc, commercial_name)
 
 
-@router.get("/contact-coverage-summary", response_model=list[SupplierContactCoverageSummary])
+@router.get(
+    "/contact-coverage-summary",
+    response_model=list[SupplierContactCoverageSummary],
+    summary="Resumen de cobertura de contacto",
+    description="Resume la disponibilidad de telefono y correo.",
+)
 async def get_contact_coverage_summary(
-    service: SupplierService = Depends(get_supplier_service),
+    service: SupplierAnalyticsService = Depends(get_supplier_service),
 ) -> list[SupplierContactCoverageSummary]:
-    """Resume la disponibilidad de telefono y correo."""
+    """Retrieves distribution of suppliers by contact channel availability.
 
+    Args:
+        service: Injected supplier analytics service.
+
+    Returns:
+        list[SupplierContactCoverageSummary]: Contact availability breakdown.
+    """
     return await service.get_contact_coverage_summary()
 
 
-@router.get("/province-summary", response_model=list[SupplierProvinceSummary])
+@router.get(
+    "/province-summary",
+    response_model=list[SupplierProvinceSummary],
+    summary="Resumen de proveedores por provincia",
+    description="Agrupa proveedores por provincia.",
+)
 async def get_province_summary(
-    service: SupplierService = Depends(get_supplier_service),
+    service: SupplierAnalyticsService = Depends(get_supplier_service),
 ) -> list[SupplierProvinceSummary]:
-    """Agrupa proveedores por provincia."""
+    """Retrieves distribution of suppliers by province.
 
+    Args:
+        service: Injected supplier analytics service.
+
+    Returns:
+        list[SupplierProvinceSummary]: Provincial supplier distribution.
+    """
     return await service.get_province_summary()
 
 
-@router.get("/completeness-summary", response_model=list[SupplierCompletenessSummary])
+@router.get(
+    "/completeness-summary",
+    response_model=list[SupplierCompletenessSummary],
+    summary="Resumen de completitud de perfil",
+    description="Resume la completitud del perfil del proveedor.",
+)
 async def get_completeness_summary(
-    service: SupplierService = Depends(get_supplier_service),
+    service: SupplierAnalyticsService = Depends(get_supplier_service),
 ) -> list[SupplierCompletenessSummary]:
-    """Resume la completitud del perfil del proveedor."""
+    """Retrieves supplier counts grouped by profile completeness.
 
+    Args:
+        service: Injected supplier analytics service.
+
+    Returns:
+        list[SupplierCompletenessSummary]: Completeness status summary.
+    """
     return await service.get_completeness_summary()

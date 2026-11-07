@@ -1,4 +1,4 @@
-"""Endpoints HTTP para el documento maestro person."""
+"""HTTP endpoints for person analytics."""
 
 from typing import Annotated
 
@@ -15,18 +15,24 @@ from app.models.person_model import (
     PersonRoleSummary,
 )
 from app.repositories.person_repository import PersonRepository
-from app.services.person_service import PersonService
-
+from app.services.analytics.person_service import PersonAnalyticsService
 
 router = APIRouter(prefix="/persons/analytics", tags=["Persons"])
 
 
 def get_person_service(
     database: Annotated[AsyncIOMotorDatabase, Depends(get_database)],
-) -> PersonService:
-    """Construye el servicio usando la coleccion person."""
+) -> PersonAnalyticsService:
+    """Builds the person analytics service using the database dependency.
 
-    return PersonService(PersonRepository(database, "person"))
+    Args:
+        database: Active MongoDB database connection.
+
+    Returns:
+        PersonAnalyticsService: Configured person analytics service instance.
+    """
+    repository = PersonRepository(database)
+    return PersonAnalyticsService(repository)
 
 
 @router.get(
@@ -36,10 +42,16 @@ def get_person_service(
     description="Cuenta personas agrupadas por role.",
 )
 async def get_role_summary(
-    service: PersonService = Depends(get_person_service),
+    service: PersonAnalyticsService = Depends(get_person_service),
 ) -> list[PersonRoleSummary]:
-    """Consulta la distribucion de personas por rol."""
+    """Retrieves distribution of persons by role.
 
+    Args:
+        service: Injected person analytics service.
+
+    Returns:
+        list[PersonRoleSummary]: List of role summary indicators.
+    """
     return await service.get_role_summary()
 
 
@@ -50,10 +62,16 @@ async def get_role_summary(
     description="Cuenta personas agrupadas por addresses.region o addresses.province.",
 )
 async def get_location_summary(
-    service: PersonService = Depends(get_person_service),
+    service: PersonAnalyticsService = Depends(get_person_service),
 ) -> list[PersonLocationSummary]:
-    """Consulta la distribucion de personas por ubicacion."""
+    """Retrieves distribution of persons by geographic location.
 
+    Args:
+        service: Injected person analytics service.
+
+    Returns:
+        list[PersonLocationSummary]: List of location summary indicators.
+    """
     return await service.get_location_summary()
 
 
@@ -67,35 +85,77 @@ async def get_persons(
     document: Annotated[str | None, Query(description="Filtrar por documento exacto")] = None,
     name: Annotated[str | None, Query(description="Buscar por nombre o apellido")] = None,
     role: Annotated[str | None, Query(description="Filtrar por rol")] = None,
-    service: PersonService = Depends(get_person_service),
+    service: PersonAnalyticsService = Depends(get_person_service),
 ) -> list[PersonResponse]:
-    """Consulta personas filtradas opcionalmente por identidad o rol."""
+    """Retrieves persons matching optional identity or role filters.
 
+    Args:
+        document: Optional document number.
+        name: Optional name substring.
+        role: Optional role name.
+        service: Injected person analytics service.
+
+    Returns:
+        list[PersonResponse]: List of matching person records.
+    """
     return await service.get_persons(document, name, role)
 
 
-@router.get("/contact-summary", response_model=list[PersonContactSummary])
+@router.get(
+    "/contact-summary",
+    response_model=list[PersonContactSummary],
+    summary="Resumen de contacto de personas",
+    description="Resume la disponibilidad de telefono y correo.",
+)
 async def get_contact_summary(
-    service: PersonService = Depends(get_person_service),
+    service: PersonAnalyticsService = Depends(get_person_service),
 ) -> list[PersonContactSummary]:
-    """Resume la disponibilidad de telefono y correo."""
+    """Retrieves summary of person contact channel availability.
 
+    Args:
+        service: Injected person analytics service.
+
+    Returns:
+        list[PersonContactSummary]: Contact availability breakdown.
+    """
     return await service.get_contact_summary()
 
 
-@router.get("/role-location-summary", response_model=list[PersonRoleLocationSummary])
+@router.get(
+    "/role-location-summary",
+    response_model=list[PersonRoleLocationSummary],
+    summary="Resumen de personas por rol y region",
+    description="Agrupa personas por rol y region.",
+)
 async def get_role_location_summary(
-    service: PersonService = Depends(get_person_service),
+    service: PersonAnalyticsService = Depends(get_person_service),
 ) -> list[PersonRoleLocationSummary]:
-    """Agrupa personas por rol y region."""
+    """Retrieves joint distribution of persons by role and region.
 
+    Args:
+        service: Injected person analytics service.
+
+    Returns:
+        list[PersonRoleLocationSummary]: Role and location distribution.
+    """
     return await service.get_role_location_summary()
 
 
-@router.get("/document-summary", response_model=list[PersonDocumentSummary])
+@router.get(
+    "/document-summary",
+    response_model=list[PersonDocumentSummary],
+    summary="Resumen de documentos de personas",
+    description="Resume la disponibilidad de documentos de identidad.",
+)
 async def get_document_summary(
-    service: PersonService = Depends(get_person_service),
+    service: PersonAnalyticsService = Depends(get_person_service),
 ) -> list[PersonDocumentSummary]:
-    """Resume la disponibilidad de documentos de identidad."""
+    """Retrieves summary of person identity document availability.
 
+    Args:
+        service: Injected person analytics service.
+
+    Returns:
+        list[PersonDocumentSummary]: Document availability breakdown.
+    """
     return await service.get_document_summary()

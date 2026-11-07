@@ -1,0 +1,1359 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Los Queens Agro API",
+    "description": "Analytics API for suppliers, products, and persons.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/suppliers/analytics/region-summary": {
+      "get": {
+        "tags": [
+          "Suppliers"
+        ],
+        "summary": "Distribucion de proveedores por region",
+        "description": "Cuenta proveedores agrupados por location.region.",
+        "operationId": "get_region_summary_suppliers_analytics_region_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierRegionSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Region Summary Suppliers Analytics Region Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/suppliers/analytics/contacts-summary": {
+      "get": {
+        "tags": [
+          "Suppliers"
+        ],
+        "summary": "Resumen por cantidad de contactos",
+        "description": "Agrupa proveedores segun la cantidad de elementos en contacts.",
+        "operationId": "get_contacts_summary_suppliers_analytics_contacts_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierContactsSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Contacts Summary Suppliers Analytics Contacts Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/suppliers/analytics/suppliers": {
+      "get": {
+        "tags": [
+          "Suppliers"
+        ],
+        "summary": "Listado de suppliers por identidad",
+        "description": "Lista suppliers proyectando RUC, nombre comercial, ubicacion y contactos.",
+        "operationId": "get_suppliers_suppliers_analytics_suppliers_get",
+        "parameters": [
+          {
+            "name": "ruc",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por RUC exacto",
+              "title": "Ruc"
+            },
+            "description": "Filtrar por RUC exacto"
+          },
+          {
+            "name": "commercial_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Buscar por nombre comercial",
+              "title": "Commercial Name"
+            },
+            "description": "Buscar por nombre comercial"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierResponse"
+                  },
+                  "title": "Response Get Suppliers Suppliers Analytics Suppliers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/suppliers/analytics/contact-coverage-summary": {
+      "get": {
+        "tags": [
+          "Suppliers"
+        ],
+        "summary": "Resumen de cobertura de contacto",
+        "description": "Resume la disponibilidad de telefono y correo.",
+        "operationId": "get_contact_coverage_summary_suppliers_analytics_contact_coverage_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierContactCoverageSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Contact Coverage Summary Suppliers Analytics Contact Coverage Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/suppliers/analytics/province-summary": {
+      "get": {
+        "tags": [
+          "Suppliers"
+        ],
+        "summary": "Resumen de proveedores por provincia",
+        "description": "Agrupa proveedores por provincia.",
+        "operationId": "get_province_summary_suppliers_analytics_province_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierProvinceSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Province Summary Suppliers Analytics Province Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/suppliers/analytics/completeness-summary": {
+      "get": {
+        "tags": [
+          "Suppliers"
+        ],
+        "summary": "Resumen de completitud de perfil",
+        "description": "Resume la completitud del perfil del proveedor.",
+        "operationId": "get_completeness_summary_suppliers_analytics_completeness_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierCompletenessSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Completeness Summary Suppliers Analytics Completeness Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/analytics/category-summary": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Resumen de agroquimicos por categoria",
+        "description": "Agrupa productos por category.name y calcula el precio promedio.",
+        "operationId": "get_category_summary_products_analytics_category_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProductCategorySummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Category Summary Products Analytics Category Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/analytics/expiring-soon": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Productos proximos a vencer",
+        "description": "Lista productos cuya expiration_date esta dentro del periodo indicado.",
+        "operationId": "get_expiring_products_products_analytics_expiring_soon_get",
+        "parameters": [
+          {
+            "name": "days_ahead",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 3650,
+              "minimum": 1,
+              "description": "Dias desde hoy para buscar vencimientos",
+              "default": 30,
+              "title": "Days Ahead"
+            },
+            "description": "Dias desde hoy para buscar vencimientos"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExpiringProductResponse"
+                  },
+                  "title": "Response Get Expiring Products Products Analytics Expiring Soon Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/analytics/supplier-summary": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Resumen de agroquimicos por proveedor",
+        "description": "Agrupa productos por supplier.commercial_name.",
+        "operationId": "get_supplier_summary_products_analytics_supplier_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProductSupplierSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Supplier Summary Products Analytics Supplier Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/analytics/price-range-summary": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Resumen de productos por rango de precio",
+        "description": "Agrupa productos por rangos de precio.",
+        "operationId": "get_price_range_summary_products_analytics_price_range_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProductPriceRangeSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Price Range Summary Products Analytics Price Range Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/analytics/inventory-summary": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Resumen de inventario por estado",
+        "description": "Agrupa productos por state y calcula cantidades disponibles.",
+        "operationId": "get_inventory_summary_products_analytics_inventory_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProductInventorySummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Inventory Summary Products Analytics Inventory Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/analytics/expiration-summary": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Resumen de productos por estado de vencimiento",
+        "description": "Resume productos vencidos, vigentes o sin fecha.",
+        "operationId": "get_expiration_summary_products_analytics_expiration_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProductExpirationSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Expiration Summary Products Analytics Expiration Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/persons/analytics/role-summary": {
+      "get": {
+        "tags": [
+          "Persons"
+        ],
+        "summary": "Resumen de personas por rol",
+        "description": "Cuenta personas agrupadas por role.",
+        "operationId": "get_role_summary_persons_analytics_role_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonRoleSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Role Summary Persons Analytics Role Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/persons/analytics/location-summary": {
+      "get": {
+        "tags": [
+          "Persons"
+        ],
+        "summary": "Resumen de personas por ubicacion",
+        "description": "Cuenta personas agrupadas por addresses.region o addresses.province.",
+        "operationId": "get_location_summary_persons_analytics_location_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonLocationSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Location Summary Persons Analytics Location Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/persons/analytics/persons": {
+      "get": {
+        "tags": [
+          "Persons"
+        ],
+        "summary": "Listado de personas",
+        "description": "Lista personas sin exponer el campo password.",
+        "operationId": "get_persons_persons_analytics_persons_get",
+        "parameters": [
+          {
+            "name": "document",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por documento exacto",
+              "title": "Document"
+            },
+            "description": "Filtrar por documento exacto"
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Buscar por nombre o apellido",
+              "title": "Name"
+            },
+            "description": "Buscar por nombre o apellido"
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por rol",
+              "title": "Role"
+            },
+            "description": "Filtrar por rol"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonResponse"
+                  },
+                  "title": "Response Get Persons Persons Analytics Persons Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/persons/analytics/contact-summary": {
+      "get": {
+        "tags": [
+          "Persons"
+        ],
+        "summary": "Resumen de contacto de personas",
+        "description": "Resume la disponibilidad de telefono y correo.",
+        "operationId": "get_contact_summary_persons_analytics_contact_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonContactSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Contact Summary Persons Analytics Contact Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/persons/analytics/role-location-summary": {
+      "get": {
+        "tags": [
+          "Persons"
+        ],
+        "summary": "Resumen de personas por rol y region",
+        "description": "Agrupa personas por rol y region.",
+        "operationId": "get_role_location_summary_persons_analytics_role_location_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonRoleLocationSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Role Location Summary Persons Analytics Role Location Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/persons/analytics/document-summary": {
+      "get": {
+        "tags": [
+          "Persons"
+        ],
+        "summary": "Resumen de documentos de personas",
+        "description": "Resume la disponibilidad de documentos de identidad.",
+        "operationId": "get_document_summary_persons_analytics_document_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonDocumentSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Document Summary Persons Analytics Document Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ExpiringProductResponse": {
+        "properties": {
+          "_id": {
+            "type": "string",
+            "title": "Id",
+            "description": "MongoDB identifier converted to string"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "media_unit": {
+            "type": "string",
+            "title": "Media Unit"
+          },
+          "unit_price": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Unit Price"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Quantity"
+          },
+          "expiration_date": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expiration Date"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "created_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created Date"
+          },
+          "updated_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated Date"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategoryResponse"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/ProductSupplierResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "_id",
+          "name",
+          "media_unit",
+          "unit_price",
+          "quantity",
+          "expiration_date",
+          "state",
+          "category",
+          "supplier"
+        ],
+        "title": "ExpiringProductResponse",
+        "description": "Product whose expiration date falls within the queried window."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "PersonContactSummary": {
+        "properties": {
+          "contact_status": {
+            "type": "string",
+            "title": "Contact Status"
+          },
+          "person_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Person Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "contact_status",
+          "person_count"
+        ],
+        "title": "PersonContactSummary",
+        "description": "Aggregated count of persons by contact channel availability."
+      },
+      "PersonDocumentSummary": {
+        "properties": {
+          "document_status": {
+            "type": "string",
+            "title": "Document Status"
+          },
+          "person_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Person Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_status",
+          "person_count"
+        ],
+        "title": "PersonDocumentSummary",
+        "description": "Aggregated count of persons by identity document status."
+      },
+      "PersonLocationSummary": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "person_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Person Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "person_count"
+        ],
+        "title": "PersonLocationSummary",
+        "description": "Aggregated count of persons grouped by region or province."
+      },
+      "PersonResponse": {
+        "properties": {
+          "_id": {
+            "type": "string",
+            "title": "Id",
+            "description": "MongoDB identifier converted to string"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "document": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
+          },
+          "ubigeo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ubigeo Code"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "_id",
+          "name",
+          "last_name",
+          "role"
+        ],
+        "title": "PersonResponse",
+        "description": "Public representation of a person record."
+      },
+      "PersonRoleLocationSummary": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "person_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Person Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "location",
+          "person_count"
+        ],
+        "title": "PersonRoleLocationSummary",
+        "description": "Aggregated count of persons grouped by role and location."
+      },
+      "PersonRoleSummary": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "person_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Person Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "person_count"
+        ],
+        "title": "PersonRoleSummary",
+        "description": "Aggregated count of persons grouped by role."
+      },
+      "ProductCategoryResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ProductCategoryResponse",
+        "description": "Category information associated with an agrochemical product."
+      },
+      "ProductCategorySummary": {
+        "properties": {
+          "category_name": {
+            "type": "string",
+            "title": "Category Name"
+          },
+          "product_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Product Count"
+          },
+          "average_unit_price": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Average Unit Price"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_name",
+          "product_count",
+          "average_unit_price"
+        ],
+        "title": "ProductCategorySummary",
+        "description": "Summary of product count and average unit price per category."
+      },
+      "ProductExpirationSummary": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "product_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Product Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "product_count"
+        ],
+        "title": "ProductExpirationSummary",
+        "description": "Summary of products by expiration status category."
+      },
+      "ProductInventorySummary": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "product_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Product Count"
+          },
+          "total_quantity": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Quantity"
+          },
+          "average_quantity": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Average Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "product_count",
+          "total_quantity",
+          "average_quantity"
+        ],
+        "title": "ProductInventorySummary",
+        "description": "Summary of product inventory metrics grouped by state."
+      },
+      "ProductPriceRangeSummary": {
+        "properties": {
+          "price_range": {
+            "type": "string",
+            "title": "Price Range"
+          },
+          "product_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Product Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "price_range",
+          "product_count"
+        ],
+        "title": "ProductPriceRangeSummary",
+        "description": "Summary of products classified by price tier."
+      },
+      "ProductSupplierResponse": {
+        "properties": {
+          "commercial_name": {
+            "type": "string",
+            "title": "Commercial Name"
+          },
+          "ruc": {
+            "type": "string",
+            "title": "Ruc"
+          }
+        },
+        "type": "object",
+        "required": [
+          "commercial_name",
+          "ruc"
+        ],
+        "title": "ProductSupplierResponse",
+        "description": "Supplier information associated with a product."
+      },
+      "ProductSupplierSummary": {
+        "properties": {
+          "supplier_commercial_name": {
+            "type": "string",
+            "title": "Supplier Commercial Name"
+          },
+          "supplier_ruc": {
+            "type": "string",
+            "title": "Supplier Ruc"
+          },
+          "product_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Product Count"
+          },
+          "average_unit_price": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Average Unit Price"
+          },
+          "products": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Products"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supplier_commercial_name",
+          "supplier_ruc",
+          "product_count",
+          "average_unit_price"
+        ],
+        "title": "ProductSupplierSummary",
+        "description": "Summary of agrochemicals grouped by supplier."
+      },
+      "SupplierCompletenessSummary": {
+        "properties": {
+          "profile_status": {
+            "type": "string",
+            "title": "Profile Status"
+          },
+          "supplier_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Supplier Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "profile_status",
+          "supplier_count"
+        ],
+        "title": "SupplierCompletenessSummary",
+        "description": "Summary of suppliers grouped by profile completeness status."
+      },
+      "SupplierContactCoverageSummary": {
+        "properties": {
+          "contact_status": {
+            "type": "string",
+            "title": "Contact Status"
+          },
+          "supplier_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Supplier Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "contact_status",
+          "supplier_count"
+        ],
+        "title": "SupplierContactCoverageSummary",
+        "description": "Summary of suppliers grouped by contact channel status."
+      },
+      "SupplierContactsSummary": {
+        "properties": {
+          "contacts_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Contacts Count"
+          },
+          "supplier_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Supplier Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "contacts_count",
+          "supplier_count"
+        ],
+        "title": "SupplierContactsSummary",
+        "description": "Summary of suppliers grouped by number of registered contacts."
+      },
+      "SupplierProvinceSummary": {
+        "properties": {
+          "province": {
+            "type": "string",
+            "title": "Province"
+          },
+          "supplier_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Supplier Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "province",
+          "supplier_count"
+        ],
+        "title": "SupplierProvinceSummary",
+        "description": "Summary of suppliers grouped by province."
+      },
+      "SupplierRegionSummary": {
+        "properties": {
+          "region": {
+            "type": "string",
+            "title": "Region"
+          },
+          "supplier_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Supplier Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "region",
+          "supplier_count"
+        ],
+        "title": "SupplierRegionSummary",
+        "description": "Summary of supplier count grouped by geographical region."
+      },
+      "SupplierResponse": {
+        "properties": {
+          "_id": {
+            "type": "string",
+            "title": "Id",
+            "description": "MongoDB identifier converted to string"
+          },
+          "commercial_name": {
+            "type": "string",
+            "title": "Commercial Name"
+          },
+          "ruc": {
+            "type": "string",
+            "title": "Ruc"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UbigeoResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contacts": {
+            "items": {},
+            "type": "array",
+            "title": "Contacts"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "ubigeo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ubigeo Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "_id",
+          "commercial_name",
+          "ruc"
+        ],
+        "title": "SupplierResponse",
+        "description": "Public representation of a supplier document."
+      },
+      "UbigeoResponse": {
+        "properties": {
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          }
+        },
+        "type": "object",
+        "title": "UbigeoResponse",
+        "description": "Geographic location information for a supplier."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

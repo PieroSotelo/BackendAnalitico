@@ -1,4 +1,4 @@
-"""Modelos Pydantic para el documento maestro supplier."""
+"""Pydantic models for the supplier master entity."""
 
 from typing import Any
 
@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class UbigeoResponse(BaseModel):
-    """Ubicacion geografica del proveedor."""
+    """Geographic location information for a supplier."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -16,11 +16,11 @@ class UbigeoResponse(BaseModel):
 
 
 class SupplierResponse(BaseModel):
-    """Representacion del documento supplier en las respuestas de API."""
+    """Public representation of a supplier document."""
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
-    id: str = Field(alias="_id", description="Identificador MongoDB convertido a string")
+    id: str = Field(alias="_id", description="MongoDB identifier converted to string")
     commercial_name: str
     ruc: str
     location: UbigeoResponse | None = None
@@ -32,29 +32,35 @@ class SupplierResponse(BaseModel):
 
 
 class SupplierRegionSummary(BaseModel):
-    """Cantidad de proveedores agrupados por region."""
+    """Summary of supplier count grouped by geographical region."""
 
     region: str
     supplier_count: int = Field(ge=0)
 
 
 class SupplierContactsSummary(BaseModel):
-    """Cantidad de proveedores segun sus contactos registrados."""
+    """Summary of suppliers grouped by number of registered contacts."""
 
     contacts_count: int = Field(ge=0)
     supplier_count: int = Field(ge=0)
 
 
 class SupplierContactCoverageSummary(BaseModel):
+    """Summary of suppliers grouped by contact channel status."""
+
     contact_status: str
     supplier_count: int = Field(ge=0)
 
 
 class SupplierProvinceSummary(BaseModel):
+    """Summary of suppliers grouped by province."""
+
     province: str
     supplier_count: int = Field(ge=0)
 
 
 class SupplierCompletenessSummary(BaseModel):
+    """Summary of suppliers grouped by profile completeness status."""
+
     profile_status: str
     supplier_count: int = Field(ge=0)

@@ -1,13 +1,12 @@
-"""Modelos Pydantic para el documento maestro product."""
+"""Pydantic models for the product master entity."""
 
 from datetime import datetime
-from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class ProductCategoryResponse(BaseModel):
-    """Categoria del agroquimico."""
+    """Category information associated with an agrochemical product."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -16,7 +15,7 @@ class ProductCategoryResponse(BaseModel):
 
 
 class ProductSupplierResponse(BaseModel):
-    """Proveedor asociado al producto."""
+    """Supplier information associated with a product."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -25,11 +24,11 @@ class ProductSupplierResponse(BaseModel):
 
 
 class ProductResponse(BaseModel):
-    """Representacion del documento product."""
+    """Public representation of a product document."""
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
-    id: str = Field(alias="_id", description="Identificador MongoDB convertido a string")
+    id: str = Field(alias="_id", description="MongoDB identifier converted to string")
     name: str
     description: str | None = None
     media_unit: str
@@ -44,7 +43,7 @@ class ProductResponse(BaseModel):
 
 
 class ProductCategorySummary(BaseModel):
-    """Conteo y precio promedio por categoria."""
+    """Summary of product count and average unit price per category."""
 
     category_name: str
     product_count: int = Field(ge=0)
@@ -52,11 +51,11 @@ class ProductCategorySummary(BaseModel):
 
 
 class ExpiringProductResponse(ProductResponse):
-    """Producto cuyo vencimiento esta dentro del periodo consultado."""
+    """Product whose expiration date falls within the queried window."""
 
 
 class ProductSupplierSummary(BaseModel):
-    """Resumen de agroquimicos agrupados por proveedor."""
+    """Summary of agrochemicals grouped by supplier."""
 
     supplier_commercial_name: str
     supplier_ruc: str
@@ -66,11 +65,15 @@ class ProductSupplierSummary(BaseModel):
 
 
 class ProductPriceRangeSummary(BaseModel):
+    """Summary of products classified by price tier."""
+
     price_range: str
     product_count: int = Field(ge=0)
 
 
 class ProductInventorySummary(BaseModel):
+    """Summary of product inventory metrics grouped by state."""
+
     state: str
     product_count: int = Field(ge=0)
     total_quantity: int = Field(ge=0)
@@ -78,5 +81,7 @@ class ProductInventorySummary(BaseModel):
 
 
 class ProductExpirationSummary(BaseModel):
+    """Summary of products by expiration status category."""
+
     status: str
     product_count: int = Field(ge=0)
