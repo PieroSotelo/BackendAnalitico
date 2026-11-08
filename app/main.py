@@ -2,8 +2,11 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+import os
 
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.config.swagger import (
     DOCS_URL,
@@ -38,8 +41,26 @@ app = FastAPI(
     version=SWAGGER_VERSION,
     docs_url=DOCS_URL,
     openapi_url=OPENAPI_URL,
+    redoc_url=None,
     lifespan=lifespan,
 )
+
+static_dir = os.path.join(os.path.dirname(__file__), "static")
+if os.path.isdir(static_dir):
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+
+@app.get("/", include_in_schema=False)
+async def root_redirect() -> RedirectResponse:
+    """Redirects the root URL directly to Swagger UI documentation."""
+    return RedirectResponse(url="/docs")
+
+
+@app.get("/redoc", include_in_schema=False)
+async def redoc_redirect() -> RedirectResponse:
+    """Redirects the redoc URL directly to Swagger UI documentation."""
+    return RedirectResponse(url="/docs")
+
 
 app.include_router(supplier_router)
 app.include_router(product_router)
