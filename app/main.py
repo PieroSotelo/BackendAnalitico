@@ -23,13 +23,13 @@ from app.routes.supplier_router import router as supplier_router
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
-    """Manages application lifecycle events.
+    """Manages application startup and shutdown lifecycle events.
 
     Args:
-        _: The FastAPI application instance.
+        _: Active FastAPI application instance.
 
     Yields:
-        None: Yields control during application execution.
+        None: Yields execution control while the application is active.
     """
     yield
     await close_mongodb()
@@ -52,13 +52,21 @@ if os.path.isdir(static_dir):
 
 @app.get("/", include_in_schema=False)
 async def root_redirect() -> RedirectResponse:
-    """Redirects the root URL directly to Swagger UI documentation."""
+    """Redirects the root URL directly to the interactive Swagger UI.
+
+    Returns:
+        RedirectResponse: Redirection response pointing to /docs.
+    """
     return RedirectResponse(url="/docs")
 
 
 @app.get("/redoc", include_in_schema=False)
 async def redoc_redirect() -> RedirectResponse:
-    """Redirects the redoc URL directly to Swagger UI documentation."""
+    """Redirects any /redoc navigation attempt directly to Swagger UI.
+
+    Returns:
+        RedirectResponse: Redirection response pointing to /docs.
+    """
     return RedirectResponse(url="/docs")
 
 
