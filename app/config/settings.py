@@ -12,6 +12,14 @@ class Settings(BaseSettings):
     database_name: str = "losqueensagro_db"
     suppliers_collection: str = "supplier"
     products_collection: str = "product"
+    sqlserver_host: str = "localhost"
+    sqlserver_port: int = 1433
+    sqlserver_database: str = "losqueens_db"
+    sqlserver_username: str = ""
+    sqlserver_password: str = ""
+    sqlserver_driver: str = "ODBC Driver 18 for SQL Server"
+    sqlserver_encrypt: bool = False
+    sqlserver_trust_server_certificate: bool = True
 
     model_config = SettingsConfigDict(
         env_file=".env",

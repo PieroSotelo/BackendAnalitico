@@ -392,6 +392,119 @@
         }
       }
     },
+    "/products/analytics/sales-summary": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Resumen de ventas por producto",
+        "description": "Agrega order_details y sale_order por producto. Permite filtrar por producto, estado y rango de fechas.",
+        "operationId": "get_sales_summary_products_analytics_sales_summary_get",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 24
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1,
+                  "pattern": "^[A-Za-z]$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fecha inicial inclusiva en formato ISO-8601",
+              "title": "Date From"
+            },
+            "description": "Fecha inicial inclusiva en formato ISO-8601"
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fecha final exclusiva en formato ISO-8601",
+              "title": "Date To"
+            },
+            "description": "Fecha final exclusiva en formato ISO-8601"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductSalesSummary"
+                  },
+                  "title": "Response Get Sales Summary Products Analytics Sales Summary Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/persons/analytics/role-summary": {
       "get": {
         "tags": [
@@ -1031,6 +1144,62 @@
         ],
         "title": "ProductPriceRangeSummary",
         "description": "Summary of products classified by price tier."
+      },
+      "ProductSalesSummary": {
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "title": "Product Id"
+          },
+          "order_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Order Count"
+          },
+          "units_sold": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Units Sold"
+          },
+          "sales_total": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Sales Total"
+          },
+          "first_sale_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Sale Date"
+          },
+          "last_sale_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sale Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product_id",
+          "order_count",
+          "units_sold",
+          "sales_total"
+        ],
+        "title": "ProductSalesSummary",
+        "description": "Aggregated sales for one product."
       },
       "ProductSupplierResponse": {
         "properties": {

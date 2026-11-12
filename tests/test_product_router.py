@@ -14,6 +14,7 @@ from app.models.product_model import (
     ProductSupplierResponse,
     ProductSupplierSummary,
 )
+from app.models.sales_model import ProductSalesSummary
 from app.routes.product_router import (
     get_category_summary,
     get_expiration_summary,
@@ -21,6 +22,7 @@ from app.routes.product_router import (
     get_inventory_summary,
     get_price_range_summary,
     get_supplier_summary,
+    get_sales_summary,
 )
 
 
@@ -130,6 +132,29 @@ class TestProductRoutes(unittest.IsolatedAsyncioTestCase):
         response = await get_expiration_summary(service=mock_service)
         self.assertEqual(len(response), 1)
         self.assertEqual(response[0].status, "vigente")
+
+    async def test_get_sales_summary_applies_filters(self) -> None:
+        """Validates that sales filters reach the SQL analytics service."""
+        mock_service = MagicMock()
+        mock_service.get_product_sales_summary = AsyncMock(
+            return_value=[
+                ProductSalesSummary(
+                    product_id="product-1",
+                    order_count=2,
+                    units_sold=5,
+                    sales_total=125,
+                )
+            ]
+        )
+        response = await get_sales_summary(
+            product_id=" product-1 ",
+            status="a",
+            date_from=datetime(2026, 1, 1, tzinfo=timezone.utc),
+            date_to=datetime(2026, 2, 1, tzinfo=timezone.utc),
+            service=mock_service,
+        )
+        mock_service.get_product_sales_summary.assert_awaited_once()
+        self.assertEqual(response[0].sales_total, 125)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,61 @@
+"""SQL Server connection helpers."""
+
+from contextlib import closing
+from typing import Any
+
+from app.config.settings import get_settings
+
+
+class SqlServerConnectionError(RuntimeError):
+    """Raised when SQL Server is not configured or cannot be reached."""
+
+
+def build_connection_string(settings: Any | None = None) -> str:
+    """Builds a SQL Server connection string for local or RDS deployments."""
+    current_settings = settings or get_settings()
+    server = f"{current_settings.sqlserver_host},{current_settings.sqlserver_port}"
+    options = [
+        f"DRIVER={{{current_settings.sqlserver_driver}}}",
+        f"SERVER={server}",
+        f"DATABASE={current_settings.sqlserver_database}",
+        f"Encrypt={'yes' if current_settings.sqlserver_encrypt else 'no'}",
+        (
+            "TrustServerCertificate=yes"
+            if current_settings.sqlserver_trust_server_certificate
+            else "TrustServerCertificate=no"
+        ),
+    ]
+    if current_settings.sqlserver_username:
+        options.extend(
+            [
+                f"UID={current_settings.sqlserver_username}",
+                f"PWD={current_settings.sqlserver_password}",
+            ]
+        )
+    else:
+        options.append("Trusted_Connection=yes")
+    return ";".join(options)
+
+
+def get_sql_connection():
+    """Opens a SQL Server connection using the configured environment."""
+    try:
+        import pyodbc
+    except ImportError as exc:
+        raise SqlServerConnectionError(
+            "El paquete pyodbc no está instalado."
+        ) from exc
+    try:
+        return pyodbc.connect(build_connection_string(), timeout=10)
+    except pyodbc.Error as exc:
+        raise SqlServerConnectionError(
+            "No se pudo conectar a SQL Server. Revise SQLSERVER_HOST, "
+            "credenciales y el controlador ODBC instalado."
+        ) from exc
+
+
+def close_sql_connection(connection: Any) -> None:
+    """Closes a SQL Server connection if one was created."""
+    if connection is not None:
+        with closing(connection):
+            pass

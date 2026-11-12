@@ -16,7 +16,8 @@ de cada colección son:
 
 - **Productos:** `/products/analytics/price-range-summary`,
   `/products/analytics/inventory-summary` y
-  `/products/analytics/expiration-summary`.
+  `/products/analytics/expiration-summary`, además de
+  `/products/analytics/sales-summary`.
 - **Proveedores:** `/suppliers/analytics/contact-coverage-summary`,
   `/suppliers/analytics/province-summary` y
   `/suppliers/analytics/completeness-summary`.
@@ -32,7 +33,23 @@ probarse en Postman usando la misma URL base, por ejemplo:
 GET http://127.0.0.1:8000/products/analytics/price-range-summary
 GET http://127.0.0.1:8000/suppliers/analytics/contact-coverage-summary
 GET http://127.0.0.1:8000/persons/analytics/document-summary
+GET http://127.0.0.1:8000/products/analytics/sales-summary?status=A
 ```
+
+### Ventas de productos en SQL Server
+
+El endpoint `/products/analytics/sales-summary` consulta `order_details` y
+`sale_order`, agrupando por `product_id` y calculando órdenes, unidades y
+ventas totales. Acepta `product_id`, `status`, `date_from` y `date_to`.
+`date_to` es exclusivo. La fecha debe enviarse en ISO-8601, por ejemplo
+`2026-01-01T00:00:00`.
+
+La conexión se configura únicamente con variables de entorno. Para SQL Server
+local se usan los valores del archivo `.env.example` (`localhost`, puerto
+`1433` y autenticación integrada). Para Amazon RDS se cambia
+`SQLSERVER_HOST`, `SQLSERVER_USERNAME`, `SQLSERVER_PASSWORD`,
+`SQLSERVER_ENCRYPT=true` y `SQLSERVER_TRUST_SERVER_CERTIFICATE=false`.
+También debe estar instalado el controlador `ODBC Driver 18 for SQL Server`.
 
 ## Conexión desde Docker, EC2 y MongoDB Atlas
 
