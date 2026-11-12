@@ -14,50 +14,21 @@ from app.models.person_model import (
 from app.repositories.person_repository import PersonRepository
 
 DEFAULT_ROLE_NAME = "Sin rol"
-DEFAULT_LOCATION_NAME = "Sin ubicacion"
-CONTACT_BOTH = "telefono_y_correo"
-CONTACT_ONLY_PHONE = "solo_telefono"
-CONTACT_ONLY_EMAIL = "solo_correo"
-CONTACT_NONE = "sin_contacto"
 DOC_STATUS_PRESENT = "con_documento"
 DOC_STATUS_MISSING = "sin_documento"
 
 
 def _classify_person_contact(person: dict[str, Any]) -> str:
-    """Classifies the person contact availability into defined status categories.
-
-    Args:
-        person: Raw person record containing contact fields.
-
-    Returns:
-        str: Standardized contact status category.
-    """
+    """Classifies a person by the availability of phone and email."""
     has_phone = bool(person.get("phone") and str(person.get("phone")).strip())
     has_email = bool(person.get("email") and str(person.get("email")).strip())
-    # Prioritize dual-channel contact availability before single channel fallbacks
     if has_phone and has_email:
-        return CONTACT_BOTH
+        return "telefono_y_correo"
     if has_phone:
-        return CONTACT_ONLY_PHONE
+        return "solo_telefono"
     if has_email:
-        return CONTACT_ONLY_EMAIL
-    return CONTACT_NONE
-
-
-def _build_region_map(geographic_records: list[dict[str, Any]]) -> dict[str, str]:
-    """Indexes region name by geographic ubigeo code.
-
-    Args:
-        geographic_records: List of ubigeo document dictionaries.
-
-    Returns:
-        dict[str, str]: Mapping of ubigeo code to region name.
-    """
-    return {
-        record.get("code", ""): (record.get("region") or DEFAULT_LOCATION_NAME)
-        for record in geographic_records
-        if record.get("code")
-    }
+        return "solo_correo"
+    return "sin_contacto"
 
 
 class PersonAnalyticsService:
@@ -136,43 +107,39 @@ class PersonAnalyticsService:
         ]
 
     async def get_contact_summary(self) -> list[PersonContactSummary]:
-        """Calculates person distribution based on contact channel availability.
-
-        Returns:
-            list[PersonContactSummary]: Breakdown by contact availability status.
-        """
+        """Calculates person distribution based on contact channel availability."""
         persons = await self.repository.get_all_persons()
         status_counter: Counter[str] = Counter()
-
         for person in persons:
-            status_name = _classify_person_contact(person)
-            status_counter[status_name] += 1
+            status_counter[_classify_person_contact(person)] += 1
 
-        ordered_statuses = sorted(status_counter.items(), key=lambda item: item[0])
         return [
-            PersonContactSummary(contact_status=status_name, person_count=count)
-            for status_name, count in ordered_statuses
+            PersonContactSummary(
+                contact_status=status_name,
+                person_count=count,
+            )
+            for status_name, count in sorted(status_counter.items())
         ]
 
-    async def get_role_location_summary(self) -> list[PersonRoleLocationSummary]:
-        """Calculates joint distribution of persons by role and region.
+    async def get_role_location_summary(
+        self, role: str | None = None, region: str | None = None
+    ) -> list[PersonRoleLocationSummary]:
+        """Retrieves the role and region distribution for optional filters.
+
+        Args:
+            role: Optional exact role filter.
+            region: Optional case-insensitive region filter.
 
         Returns:
             list[PersonRoleLocationSummary]: Grouped role and location counts.
         """
-        persons = await self.repository.get_all_persons()
-        region_map = _build_region_map(await self.repository.get_all_ubigeos())
-
-        cross_counter: Counter[tuple[str, str]] = Counter()
-        for person in persons:
-            role_name = person.get("role") or DEFAULT_ROLE_NAME
-            location_name = region_map.get(person.get("ubigeo_code", ""), DEFAULT_LOCATION_NAME)
-            cross_counter[(role_name, location_name)] += 1
-
-        ordered_pairs = sorted(cross_counter.items(), key=lambda entry: (-entry[1], entry[0][0], entry[0][1]))
         return [
-            PersonRoleLocationSummary(role=role_name, location=location_name, person_count=person_count)
-            for (role_name, location_name), person_count in ordered_pairs
+            PersonRoleLocationSummary(
+                role=record["_id"]["role"],
+                location=record["_id"]["location"],
+                person_count=record["person_count"],
+            )
+            for record in await self.repository.get_role_location_summary(role, region)
         ]
 
     async def get_document_summary(self) -> list[PersonDocumentSummary]:

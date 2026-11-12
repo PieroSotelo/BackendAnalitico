@@ -1,6 +1,6 @@
 """HTTP endpoints for person analytics."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -125,20 +125,40 @@ async def get_contact_summary(
     "/role-location-summary",
     response_model=list[PersonRoleLocationSummary],
     summary="Resumen de personas por rol y region",
-    description="Agrupa personas por rol y region.",
+    description=(
+        "Agrupa personas por rol y región. Admite filtros opcionales por rol "
+        "y por nombre de región, que pueden combinarse."
+    ),
 )
 async def get_role_location_summary(
+    role: Annotated[
+        Literal["ADM", "VEN", "ALM", "CLI"] | None,
+        Query(
+            description="Filtrar por código de rol: ADM, VEN, ALM o CLI",
+        ),
+    ] = None,
+    region: Annotated[
+        str | None,
+        Query(
+            min_length=1,
+            max_length=50,
+            pattern=r".*\S.*",
+            description="Filtrar por nombre de región (hasta 50 caracteres)",
+        ),
+    ] = None,
     service: PersonAnalyticsService = Depends(get_person_service),
 ) -> list[PersonRoleLocationSummary]:
-    """Retrieves joint distribution of persons by role and region.
+    """Retrieves the role and region distribution with optional filters.
 
     Args:
+        role: Optional exact role.
+        region: Optional region name, matched without case sensitivity.
         service: Injected person analytics service.
 
     Returns:
         list[PersonRoleLocationSummary]: Role and location distribution.
     """
-    return await service.get_role_location_summary()
+    return await service.get_role_location_summary(role, region)
 
 
 @router.get(

@@ -77,6 +77,7 @@ class TestPersonRoutes(unittest.IsolatedAsyncioTestCase):
         response = await get_contact_summary(service=mock_service)
         self.assertEqual(len(response), 1)
         self.assertEqual(response[0].contact_status, "telefono_y_correo")
+        mock_service.get_contact_summary.assert_awaited_once_with()
 
     async def test_get_role_location_summary(self) -> None:
         """Validates role and location summary endpoint."""
@@ -84,13 +85,18 @@ class TestPersonRoutes(unittest.IsolatedAsyncioTestCase):
         mock_service.get_role_location_summary = AsyncMock(
             return_value=[
                 PersonRoleLocationSummary(
-                    role="Admin", location="Lima", person_count=2
+                    role="ADM", location="Lima", person_count=2
                 )
             ]
         )
-        response = await get_role_location_summary(service=mock_service)
+        response = await get_role_location_summary(
+            role="ADM", region="Lima", service=mock_service
+        )
         self.assertEqual(len(response), 1)
-        self.assertEqual(response[0].role, "Admin")
+        self.assertEqual(response[0].role, "ADM")
+        mock_service.get_role_location_summary.assert_awaited_once_with(
+            "ADM", "Lima"
+        )
 
     async def test_get_document_summary(self) -> None:
         """Validates document summary endpoint."""

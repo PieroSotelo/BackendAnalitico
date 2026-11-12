@@ -1,5 +1,6 @@
 """Data access repository for the person collection."""
 
+import re
 from typing import Any
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -9,7 +10,10 @@ UBIGEO_COLLECTION = "ubigeo"
 
 
 def _build_identity_filter(
-    document: str | None, name: str | None, role: str | None
+    document: str | None,
+    name: str | None,
+    role: str | None,
+    ubigeo_code: str | None = None,
 ) -> dict[str, Any]:
     """Builds MongoDB query filter for person identity parameters.
 
@@ -17,6 +21,7 @@ def _build_identity_filter(
         document: Exact document number filter.
         name: Name substring search filter.
         role: Role code filter.
+        ubigeo_code: Exact geographic code filter.
 
     Returns:
         dict[str, Any]: MongoDB query filter dictionary.
@@ -25,13 +30,15 @@ def _build_identity_filter(
     if document and document.strip():
         filter_criteria["document_number"] = document.strip()
     if name and name.strip():
-        cleaned_name = name.strip()
+        cleaned_name = re.escape(name.strip())
         filter_criteria["$or"] = [
             {"name": {"$regex": cleaned_name, "$options": "i"}},
             {"last_name": {"$regex": cleaned_name, "$options": "i"}},
         ]
     if role and role.strip():
         filter_criteria["role"] = role.strip()
+    if ubigeo_code and ubigeo_code.strip():
+        filter_criteria["ubigeo_code"] = ubigeo_code.strip()
     return filter_criteria
 
 
@@ -113,3 +120,84 @@ class PersonRepository:
         )
         raw_records = await cursor.to_list(length=None)
         return [_format_person_record(record) for record in raw_records]
+
+    async def get_role_location_summary(
+        self, role: str | None = None, region: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Aggregates persons by role and region after applying optional filters."""
+        pipeline: list[dict[str, Any]] = []
+        if role and role.strip():
+            pipeline.append({"$match": {"role": role.strip()}})
+
+        pipeline.extend(
+            [
+                {
+                    "$lookup": {
+                        "from": UBIGEO_COLLECTION,
+                        "localField": "ubigeo_code",
+                        "foreignField": "code",
+                        "as": "ubigeo",
+                    }
+                },
+                {
+                    "$unwind": {
+                        "path": "$ubigeo",
+                        "preserveNullAndEmptyArrays": True,
+                    }
+                },
+            ]
+        )
+        if region and region.strip():
+            pipeline.append(
+                {
+                    "$match": {
+                        "ubigeo.region": {
+                            "$regex": f"^{re.escape(region.strip())}$",
+                            "$options": "i",
+                        }
+                    }
+                }
+            )
+        pipeline.extend(
+            [
+                {
+                    "$group": {
+                        "_id": {
+                            "role": {
+                                "$cond": [
+                                    {"$eq": [{"$ifNull": ["$role", ""]}, ""]},
+                                    "Sin rol",
+                                    "$role",
+                                ]
+                            },
+                            "location": {
+                                "$cond": [
+                                    {
+                                        "$eq": [
+                                            {
+                                                "$ifNull": [
+                                                    "$ubigeo.region",
+                                                    "",
+                                                ]
+                                            },
+                                            "",
+                                        ]
+                                    },
+                                    "Sin ubicacion",
+                                    "$ubigeo.region",
+                                ]
+                            },
+                        },
+                        "person_count": {"$sum": 1},
+                    }
+                },
+                {
+                    "$sort": {
+                        "person_count": -1,
+                        "_id.role": 1,
+                        "_id.location": 1,
+                    }
+                },
+            ]
+        )
+        return await self.collection.aggregate(pipeline).to_list(length=None)
