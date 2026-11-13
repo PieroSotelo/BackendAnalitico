@@ -125,20 +125,59 @@ async def get_contact_coverage_summary(
     "/province-summary",
     response_model=list[SupplierProvinceSummary],
     summary="Resumen de proveedores por provincia",
-    description="Agrupa proveedores por provincia.",
+    description=(
+        "Agrupa proveedores por provincia aplicando agregación en MongoDB. "
+        "Admite parámetros dinámicos para filtrar por región, nombre o coincidencia "
+        "de provincia y umbral mínimo de proveedores."
+    ),
 )
 async def get_province_summary(
+    region: Annotated[
+        str | None,
+        Query(
+            min_length=1,
+            max_length=50,
+            pattern=r".*\S.*",
+            description="Filtrar por nombre de región (hasta 50 caracteres)",
+        ),
+    ] = None,
+    province: Annotated[
+        str | None,
+        Query(
+            min_length=1,
+            max_length=50,
+            pattern=r".*\S.*",
+            description="Filtrar por nombre o coincidencia de provincia (hasta 50 caracteres)",
+        ),
+    ] = None,
+    min_suppliers: Annotated[
+        int | None,
+        Query(
+            ge=1,
+            le=10000,
+            description="Filtrar provincias con una cantidad mínima de proveedores (>= 1)",
+        ),
+    ] = None,
     service: SupplierAnalyticsService = Depends(get_supplier_service),
 ) -> list[SupplierProvinceSummary]:
-    """Retrieves distribution of suppliers by province.
+    """Retrieves distribution of suppliers by province with dynamic filters.
 
     Args:
+        region: Optional region name filter.
+        province: Optional province name search filter.
+        min_suppliers: Optional minimum supplier count threshold.
         service: Injected supplier analytics service.
 
     Returns:
         list[SupplierProvinceSummary]: Provincial supplier distribution.
     """
-    return await service.get_province_summary()
+    cleaned_region = region.strip() if region else None
+    cleaned_province = province.strip() if province else None
+    return await service.get_province_summary(
+        region=cleaned_region,
+        province=cleaned_province,
+        min_suppliers=min_suppliers,
+    )
 
 
 @router.get(

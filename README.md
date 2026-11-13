@@ -34,7 +34,15 @@ GET http://127.0.0.1:8000/products/analytics/price-range-summary
 GET http://127.0.0.1:8000/suppliers/analytics/contact-coverage-summary
 GET http://127.0.0.1:8000/persons/analytics/document-summary
 GET http://127.0.0.1:8000/products/analytics/sales-summary?status=A
+GET http://127.0.0.1:8000/suppliers/analytics/province-summary?region=Lima&min_suppliers=1
 ```
+
+### Distribución de proveedores por provincia en MongoDB
+
+El endpoint `/suppliers/analytics/province-summary` agrupa proveedores por provincia
+vinculando la colección `supplier` con `ubigeo` mediante un pipeline de agregación de MongoDB.
+Acepta los parámetros dinámicos `region` (nombre de región), `province` (nombre o coincidencia de provincia)
+y `min_suppliers` (cantidad mínima de proveedores como filtro post-agregación, entero >= 1).
 
 ### Ventas de productos en SQL Server
 

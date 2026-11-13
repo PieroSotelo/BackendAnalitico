@@ -84,7 +84,7 @@ class TestSupplierRoutes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response[0].contact_status, "telefono_y_correo")
 
     async def test_get_province_summary(self) -> None:
-        """Validates province summary endpoint."""
+        """Validates province summary endpoint without filters."""
         mock_service = MagicMock()
         mock_service.get_province_summary = AsyncMock(
             return_value=[
@@ -94,6 +94,30 @@ class TestSupplierRoutes(unittest.IsolatedAsyncioTestCase):
         response = await get_province_summary(service=mock_service)
         self.assertEqual(len(response), 1)
         self.assertEqual(response[0].province, "Chincha")
+        mock_service.get_province_summary.assert_awaited_once_with(
+            region=None, province=None, min_suppliers=None
+        )
+
+    async def test_get_province_summary_with_filters(self) -> None:
+        """Validates province summary endpoint with dynamic filters."""
+        mock_service = MagicMock()
+        mock_service.get_province_summary = AsyncMock(
+            return_value=[
+                SupplierProvinceSummary(province="Cañete", supplier_count=5)
+            ]
+        )
+        response = await get_province_summary(
+            region="  Lima  ",
+            province="Cañete",
+            min_suppliers=2,
+            service=mock_service,
+        )
+        self.assertEqual(len(response), 1)
+        self.assertEqual(response[0].province, "Cañete")
+        self.assertEqual(response[0].supplier_count, 5)
+        mock_service.get_province_summary.assert_awaited_once_with(
+            region="Lima", province="Cañete", min_suppliers=2
+        )
 
     async def test_get_completeness_summary(self) -> None:
         """Validates profile completeness summary endpoint."""

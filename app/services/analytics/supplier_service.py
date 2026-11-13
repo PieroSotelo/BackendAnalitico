@@ -220,27 +220,33 @@ class SupplierAnalyticsService:
             for status_name, count in ordered_statuses
         ]
 
-    async def get_province_summary(self) -> list[SupplierProvinceSummary]:
-        """Calculates supplier count grouped by province.
+    async def get_province_summary(
+        self,
+        region: str | None = None,
+        province: str | None = None,
+        min_suppliers: int | None = None,
+    ) -> list[SupplierProvinceSummary]:
+        """Calculates supplier count grouped by province with optional dynamic filters.
+
+        Args:
+            region: Optional filter by geographical region.
+            province: Optional filter by province name.
+            min_suppliers: Optional minimum supplier count threshold.
 
         Returns:
             list[SupplierProvinceSummary]: Breakdown of supplier counts by province.
         """
-        suppliers = await self.repository.get_all_suppliers()
-        geographic_mapping = await self._get_ubigeo_map()
-
-        province_counter: Counter[str] = Counter()
-        for supplier in suppliers:
-            ubigeo_code = supplier.get("ubigeo_code", "")
-            location_dict = supplier.get("location") or {}
-            geo_province = geographic_mapping.get(ubigeo_code, {}).get("province")
-            province_name = geo_province or location_dict.get("province") or DEFAULT_PROVINCE_NAME
-            province_counter[province_name] += 1
-
-        ordered_provinces = sorted(province_counter.items(), key=lambda item: (-item[1], item[0]))
+        raw_records = await self.repository.get_province_summary(
+            region=region,
+            province=province,
+            min_suppliers=min_suppliers,
+        )
         return [
-            SupplierProvinceSummary(province=province_name, supplier_count=count)
-            for province_name, count in ordered_provinces
+            SupplierProvinceSummary(
+                province=str(record.get("_id") or DEFAULT_PROVINCE_NAME),
+                supplier_count=int(record.get("supplier_count", 0)),
+            )
+            for record in raw_records
         ]
 
     async def get_completeness_summary(self) -> list[SupplierCompletenessSummary]:

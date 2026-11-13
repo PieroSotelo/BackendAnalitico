@@ -164,19 +164,93 @@
           "Suppliers"
         ],
         "summary": "Resumen de proveedores por provincia",
-        "description": "Agrupa proveedores por provincia.",
+        "description": "Agrupa proveedores por provincia aplicando agregación en MongoDB. Admite parámetros dinámicos para filtrar por región, nombre o coincidencia de provincia y umbral mínimo de proveedores.",
         "operationId": "get_province_summary_suppliers_analytics_province_summary_get",
+        "parameters": [
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "pattern": ".*\\S.*"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por nombre de región (hasta 50 caracteres)",
+              "title": "Region"
+            },
+            "description": "Filtrar por nombre de región (hasta 50 caracteres)"
+          },
+          {
+            "name": "province",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "pattern": ".*\\S.*"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por nombre o coincidencia de provincia (hasta 50 caracteres)",
+              "title": "Province"
+            },
+            "description": "Filtrar por nombre o coincidencia de provincia (hasta 50 caracteres)"
+          },
+          {
+            "name": "min_suppliers",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar provincias con una cantidad mínima de proveedores (>= 1)",
+              "title": "Min Suppliers"
+            },
+            "description": "Filtrar provincias con una cantidad mínima de proveedores (>= 1)"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/SupplierProvinceSummary"
                   },
-                  "type": "array",
                   "title": "Response Get Province Summary Suppliers Analytics Province Summary Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -681,19 +755,76 @@
           "Persons"
         ],
         "summary": "Resumen de personas por rol y region",
-        "description": "Agrupa personas por rol y region.",
+        "description": "Agrupa personas por rol y región. Admite filtros opcionales por rol y por nombre de región, que pueden combinarse.",
         "operationId": "get_role_location_summary_persons_analytics_role_location_summary_get",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ADM",
+                    "VEN",
+                    "ALM",
+                    "CLI"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por código de rol: ADM, VEN, ALM o CLI",
+              "title": "Role"
+            },
+            "description": "Filtrar por código de rol: ADM, VEN, ALM o CLI"
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "pattern": ".*\\S.*"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por nombre de región (hasta 50 caracteres)",
+              "title": "Region"
+            },
+            "description": "Filtrar por nombre de región (hasta 50 caracteres)"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/PersonRoleLocationSummary"
                   },
-                  "type": "array",
                   "title": "Response Get Role Location Summary Persons Analytics Role Location Summary Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
