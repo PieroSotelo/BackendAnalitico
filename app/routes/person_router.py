@@ -10,6 +10,7 @@ from app.models.person_model import (
     PersonContactSummary,
     PersonDocumentSummary,
     PersonLocationSummary,
+    PersonRegistrationTrend,
     PersonResponse,
     PersonRoleLocationSummary,
     PersonRoleSummary,
@@ -36,6 +37,34 @@ def get_person_service(
 
 
 @router.get(
+    "/registration-trend",
+    response_model=PersonRegistrationTrend,
+    summary="Altas mensuales de personas",
+    description=(
+        "Cuenta personas por mes calendario de created_date en la zona "
+        "America/Lima, incluyendo activas e inactivas. created_date se almacena "
+        "como BSON Date; los datetime sin zona devueltos por MongoDB se "
+        "interpretan como UTC. Los registros sin fecha, nulos o cuyo tipo no "
+        "sea BSON Date se excluyen y se informan en "
+        "excluded_without_created_date."
+    ),
+)
+async def get_registration_trend(
+    months: Annotated[
+        int,
+        Query(
+            ge=1,
+            le=60,
+            description="Cantidad de meses calendario, incluyendo el mes actual",
+        ),
+    ] = 12,
+    service: PersonAnalyticsService = Depends(get_person_service),
+) -> PersonRegistrationTrend:
+    """Retrieves monthly person registrations and the count excluded for dates."""
+    return await service.get_registration_trend(months)
+
+
+@router.get(
     "/role-summary",
     response_model=list[PersonRoleSummary],
     summary="Resumen de personas por rol",
@@ -58,8 +87,12 @@ async def get_role_summary(
 @router.get(
     "/location-summary",
     response_model=list[PersonLocationSummary],
-    summary="Resumen de personas por ubicacion",
-    description="Cuenta personas agrupadas por addresses.region o addresses.province.",
+    summary="Resumen de personas por distrito",
+    description=(
+        "Cuenta personas agrupadas por distrito de la colección ubigeo, "
+        "relacionada mediante el código Ubigeo de cada persona. Las personas "
+        "sin correspondencia o sin distrito se agrupan como 'Sin distrito'."
+    ),
 )
 async def get_location_summary(
     service: PersonAnalyticsService = Depends(get_person_service),

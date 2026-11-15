@@ -1,12 +1,16 @@
 """Analytics service for person business metrics and indicators."""
 
 from collections import Counter
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from app.models.person_model import (
     PersonContactSummary,
     PersonDocumentSummary,
     PersonLocationSummary,
+    PersonRegistrationMonth,
+    PersonRegistrationTrend,
     PersonResponse,
     PersonRoleLocationSummary,
     PersonRoleSummary,
@@ -16,6 +20,18 @@ from app.repositories.person_repository import PersonRepository
 DEFAULT_ROLE_NAME = "Sin rol"
 DOC_STATUS_PRESENT = "con_documento"
 DOC_STATUS_MISSING = "sin_documento"
+BUSINESS_TIMEZONE = ZoneInfo("America/Lima")
+
+
+def _shift_month(value: datetime, offset: int) -> datetime:
+    """Returns the first day of a month shifted by offset calendar months."""
+    month_index = value.year * 12 + value.month - 1 + offset
+    return datetime(
+        month_index // 12,
+        month_index % 12 + 1,
+        1,
+        tzinfo=value.tzinfo,
+    )
 
 
 def _classify_person_contact(person: dict[str, Any]) -> str:
@@ -80,7 +96,7 @@ class PersonAnalyticsService:
         ]
 
     async def get_location_summary(self) -> list[PersonLocationSummary]:
-        """Calculates person distribution across regions or provinces.
+        """Calculates person distribution by district associated with each Ubigeo.
 
         Returns:
             list[PersonLocationSummary]: Summary list of locations and counts.
@@ -89,16 +105,17 @@ class PersonAnalyticsService:
         geographic_records = await self.repository.get_all_ubigeos()
 
         location_map = {
-            record.get("code"): (record.get("region") or record.get("province"))
+            record.get("code"): record.get("district")
             for record in geographic_records
-            if record.get("code") and (record.get("region") or record.get("province"))
+            if record.get("code")
         }
 
         location_counter: Counter[str] = Counter()
         for person in persons:
             ubigeo_code = person.get("ubigeo_code")
-            if ubigeo_code in location_map:
-                location_counter[location_map[ubigeo_code]] += 1
+            district = location_map.get(ubigeo_code)
+            location_name = district.strip() if isinstance(district, str) else ""
+            location_counter[location_name or "Sin distrito"] += 1
 
         ordered_locations = sorted(location_counter.items(), key=lambda item: (-item[1], item[0]))
         return [
@@ -161,3 +178,32 @@ class PersonAnalyticsService:
             PersonDocumentSummary(document_status=status_name, person_count=count)
             for status_name, count in ordered_documents
         ]
+
+    async def get_registration_trend(self, months: int) -> PersonRegistrationTrend:
+        """Calculates monthly registration counts using the Lima calendar."""
+        current_month = datetime.now(BUSINESS_TIMEZONE).replace(
+            day=1, hour=0, minute=0, second=0, microsecond=0
+        )
+        start_date = _shift_month(current_month, -(months - 1))
+        end_date = _shift_month(current_month, 1)
+        aggregation = await self.repository.get_registration_trend(start_date, end_date)
+        counts = {
+            (record["year"], record["month"]): record["person_count"]
+            for record in aggregation["months"]
+        }
+
+        periods = [_shift_month(start_date, offset) for offset in range(months)]
+        return PersonRegistrationTrend(
+            months=[
+                PersonRegistrationMonth(
+                    year=period.year,
+                    month=period.month,
+                    period=f"{period.year:04d}-{period.month:02d}",
+                    person_count=counts.get((period.year, period.month), 0),
+                )
+                for period in periods
+            ],
+            excluded_without_created_date=aggregation[
+                "excluded_without_created_date"
+            ],
+        )

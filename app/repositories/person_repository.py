@@ -1,6 +1,7 @@
 """Data access repository for the person collection."""
 
 import re
+from datetime import datetime
 from typing import Any
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -201,3 +202,83 @@ class PersonRepository:
             ]
         )
         return await self.collection.aggregate(pipeline).to_list(length=None)
+
+    async def get_registration_trend(
+        self, start_date: datetime, end_date: datetime
+    ) -> dict[str, Any]:
+        """Aggregates monthly registrations and counts records with invalid dates."""
+        pipeline: list[dict[str, Any]] = [
+            {
+                "$facet": {
+                    "months": [
+                        {
+                            "$match": {
+                                "$and": [
+                                    {
+                                        "created_date": {
+                                            "$gte": start_date,
+                                            "$lt": end_date,
+                                        }
+                                    },
+                                    {
+                                        "$expr": {
+                                            "$eq": [
+                                                {"$type": "$created_date"},
+                                                "date",
+                                            ]
+                                        }
+                                    },
+                                ]
+                            }
+                        },
+                        {
+                            "$group": {
+                                "_id": {
+                                    "$dateTrunc": {
+                                        "date": "$created_date",
+                                        "unit": "month",
+                                        "timezone": "America/Lima",
+                                    }
+                                },
+                                "person_count": {"$sum": 1},
+                            }
+                        },
+                        {
+                            "$project": {
+                                "_id": 0,
+                                "year": {
+                                    "$year": {
+                                        "date": "$_id",
+                                        "timezone": "America/Lima",
+                                    }
+                                },
+                                "month": {
+                                    "$month": {
+                                        "date": "$_id",
+                                        "timezone": "America/Lima",
+                                    }
+                                },
+                                "person_count": 1,
+                            }
+                        },
+                        {"$sort": {"year": 1, "month": 1}},
+                    ],
+                    "excluded": [
+                        {
+                            "$match": {
+                                "$expr": {
+                                    "$ne": [{"$type": "$created_date"}, "date"]
+                                }
+                            }
+                        },
+                        {"$count": "count"},
+                    ],
+                }
+            }
+        ]
+        result = (await self.collection.aggregate(pipeline).to_list(length=1))[0]
+        excluded = result["excluded"]
+        return {
+            "months": result["months"],
+            "excluded_without_created_date": excluded[0]["count"] if excluded else 0,
+        }

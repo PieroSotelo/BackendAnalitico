@@ -29,7 +29,7 @@ class PersonRoleSummary(BaseModel):
 
 
 class PersonLocationSummary(BaseModel):
-    """Aggregated count of persons grouped by region or province."""
+    """Aggregated count of persons grouped by district."""
 
     location: str
     person_count: int = Field(ge=0)
@@ -55,3 +55,19 @@ class PersonDocumentSummary(BaseModel):
 
     document_status: str
     person_count: int = Field(ge=0)
+
+
+class PersonRegistrationMonth(BaseModel):
+    """Monthly count of persons created in a calendar month."""
+
+    year: int = Field(ge=1)
+    month: int = Field(ge=1, le=12)
+    period: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    person_count: int = Field(ge=0)
+
+
+class PersonRegistrationTrend(BaseModel):
+    """Monthly registration counts and records excluded for invalid dates."""
+
+    months: list[PersonRegistrationMonth]
+    excluded_without_created_date: int = Field(ge=0)
