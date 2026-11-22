@@ -3,7 +3,9 @@
 from typing import Any
 
 SWAGGER_TITLE = "Los Queens Agro API"
-SWAGGER_DESCRIPTION = "Analytics API for suppliers, products, and persons."
+SWAGGER_DESCRIPTION = (
+    "Analytics API for products, persons, suppliers, sales, stock, and movements."
+)
 SWAGGER_VERSION = "1.0.0"
 DOCS_URL = "/docs"
 OPENAPI_URL = "/openapi.json"

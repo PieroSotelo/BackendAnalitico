@@ -35,7 +35,18 @@ GET http://127.0.0.1:8000/suppliers/analytics/contact-coverage-summary
 GET http://127.0.0.1:8000/persons/analytics/document-summary
 GET http://127.0.0.1:8000/products/analytics/sales-summary?status=A
 GET http://127.0.0.1:8000/suppliers/analytics/province-summary?region=Lima&min_suppliers=1
+GET http://127.0.0.1:8000/sales/analytics/monthly-summary?months=12
+GET http://127.0.0.1:8000/stocks/analytics/warehouse-summary
+GET http://127.0.0.1:8000/stock-movements/analytics/type-summary
 ```
+
+### Indicadores de ventas, stock y movimientos
+
+Para el dashboard general, la API agrega ventas por mes y método de pago en los
+últimos 1 a 60 meses. También resume existencias activas por almacén y movimientos
+por tipo, incluyendo tanto el número de registros como las unidades. Estas rutas
+están agrupadas bajo `/sales/analytics`, `/stocks/analytics` y
+`/stock-movements/analytics`.
 
 ### Distribución de proveedores por provincia en MongoDB
 
@@ -58,6 +69,21 @@ local se usan los valores del archivo `.env.example` (`localhost`, puerto
 `SQLSERVER_HOST`, `SQLSERVER_USERNAME`, `SQLSERVER_PASSWORD`,
 `SQLSERVER_ENCRYPT=true` y `SQLSERVER_TRUST_SERVER_CERTIFICATE=false`.
 También debe estar instalado el controlador `ODBC Driver 18 for SQL Server`.
+
+En macOS, además de instalar las dependencias Python, instala unixODBC y el
+controlador de Microsoft antes de iniciar la API:
+
+```bash
+brew install unixodbc
+brew tap microsoft/mssql-release https://github.com/Microsoft/homebrew-mssql-release
+HOMEBREW_ACCEPT_EULA=Y brew install msodbcsql18
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -c "import pyodbc; print(pyodbc.version, pyodbc.drivers())"
+```
+
+La imagen Docker instala unixODBC y ODBC Driver 18 automáticamente. Si cambias
+el Dockerfile, reconstruye la imagen de la API para que los paquetes se incluyan.
 
 ## Conexión desde Docker, EC2 y MongoDB Atlas
 

@@ -18,6 +18,7 @@ from app.config.swagger import (
 from app.database.mongodb import close_mongodb
 from app.routes.person_router import router as person_router
 from app.routes.product_router import router as product_router
+from app.routes.operations_router import router as operations_router
 from app.routes.supplier_router import router as supplier_router
 
 
@@ -73,3 +74,4 @@ async def redoc_redirect() -> RedirectResponse:
 app.include_router(supplier_router)
 app.include_router(product_router)
 app.include_router(person_router)
+app.include_router(operations_router)

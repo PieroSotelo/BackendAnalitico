@@ -43,7 +43,8 @@ def get_sql_connection():
         import pyodbc
     except ImportError as exc:
         raise SqlServerConnectionError(
-            "El paquete pyodbc no está instalado."
+            "pyodbc o sus dependencias nativas no están instalados. "
+            "Instale pyodbc, unixODBC y el controlador ODBC de SQL Server."
         ) from exc
     try:
         return pyodbc.connect(build_connection_string(), timeout=10)
