@@ -7,6 +7,7 @@ import os
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.config.swagger import (
     DOCS_URL,
@@ -44,6 +45,16 @@ app = FastAPI(
     openapi_url=OPENAPI_URL,
     redoc_url=None,
     lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://losqueensagro-piero.s3-website-us-east-1.amazonaws.com",
+    ],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 static_dir = os.path.join(os.path.dirname(__file__), "static")

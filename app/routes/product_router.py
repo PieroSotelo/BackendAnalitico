@@ -19,7 +19,7 @@ from app.models.product_model import (
 )
 from app.models.sales_model import ProductSalesSummary
 from app.repositories.product_repository import ProductRepository
-from app.repositories.sales_repository import SalesRepository
+from app.repositories.sqlserver.sales_repository import SalesRepository
 from app.services.analytics.product_service import (
     DEFAULT_EXPIRATION_DAYS,
     ProductAnalyticsService,

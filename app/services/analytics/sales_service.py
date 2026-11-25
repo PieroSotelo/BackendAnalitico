@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from app.models.sales_model import ProductSalesSummary
-from app.repositories.sales_repository import SalesRepository
+from app.repositories.sqlserver.sales_repository import SalesRepository
 
 
 class SalesAnalyticsService:

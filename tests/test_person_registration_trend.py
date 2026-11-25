@@ -24,8 +24,8 @@ class FixedDateTime(datetime):
     current: datetime
 
     @classmethod
-    def now(cls, tz: tzinfo | None = None) -> datetime:
-        return cls.current.astimezone(tz) if tz else cls.current.replace(tzinfo=None)
+    def now(cls, timezone: tzinfo | None = None) -> datetime:
+        return cls.current.astimezone(timezone) if timezone else cls.current.replace(tzinfo=None)
 
 
 class TestPersonRegistrationTrendRoute(unittest.IsolatedAsyncioTestCase):

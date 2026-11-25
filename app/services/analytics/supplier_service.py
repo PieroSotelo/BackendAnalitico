@@ -13,6 +13,10 @@ from app.models.supplier_model import (
     UbigeoResponse,
 )
 from app.repositories.supplier_repository import SupplierRepository
+from app.services.analytics.contact_helpers import (
+    get_contact_channels,
+    has_non_empty_text,
+)
 
 DEFAULT_REGION_NAME = "Sin region"
 DEFAULT_PROVINCE_NAME = "Sin provincia"
@@ -53,8 +57,7 @@ def _classify_supplier_coverage(supplier: dict[str, Any]) -> str:
     Returns:
         str: Contact coverage status string.
     """
-    has_phone = bool(supplier.get("phone") and str(supplier.get("phone")).strip())
-    has_email = bool(supplier.get("email") and str(supplier.get("email")).strip())
+    has_phone, has_email = get_contact_channels(supplier)
     if has_phone and has_email:
         return CONTACT_STATUS_BOTH
     if has_phone:
@@ -62,6 +65,16 @@ def _classify_supplier_coverage(supplier: dict[str, Any]) -> str:
     if has_email:
         return CONTACT_STATUS_EMAIL
     return CONTACT_STATUS_NONE
+
+
+def _is_supplier_profile_complete(supplier: dict[str, Any]) -> bool:
+    """Checks whether a supplier has RUC, address, and at least one contact."""
+    has_phone, has_email = get_contact_channels(supplier)
+    return (
+        has_non_empty_text(supplier, "ruc")
+        and has_non_empty_text(supplier, "address")
+        and (has_phone or has_email)
+    )
 
 
 def _format_supplier_contacts(supplier: dict[str, Any]) -> list[dict[str, str]]:
@@ -124,13 +137,13 @@ class SupplierAnalyticsService:
         """
         self.repository = repository
 
-    async def _get_ubigeo_map(self) -> dict[str, dict[str, str]]:
-        """Loads and indexes geographic ubigeo information by code.
+    async def _get_geographic_map(self) -> dict[str, dict[str, str]]:
+        """Loads and indexes geographic information by code.
 
         Returns:
-            dict[str, dict[str, str]]: Mapping of ubigeo code to location details.
+            dict[str, dict[str, str]]: Mapping of geographic code to location details.
         """
-        geographic_records = await self.repository.get_all_ubigeos()
+        geographic_records = await self.repository.get_all_geographic_codes()
         return {
             record.get("code", ""): {
                 "region": record.get("region", DEFAULT_REGION_NAME),
@@ -148,7 +161,7 @@ class SupplierAnalyticsService:
             list[SupplierRegionSummary]: Regional supplier counts and breakdown.
         """
         suppliers = await self.repository.get_all_suppliers()
-        geographic_mapping = await self._get_ubigeo_map()
+        geographic_mapping = await self._get_geographic_map()
 
         region_counter: Counter[str] = Counter()
         for supplier in suppliers:
@@ -198,7 +211,7 @@ class SupplierAnalyticsService:
             list[SupplierResponse]: List of validated supplier responses.
         """
         raw_suppliers = await self.repository.get_suppliers_by_identity(ruc, commercial_name)
-        geographic_mapping = await self._get_ubigeo_map()
+        geographic_mapping = await self._get_geographic_map()
         return [_to_supplier_response(supplier, geographic_mapping) for supplier in raw_suppliers]
 
     async def get_contact_coverage_summary(self) -> list[SupplierContactCoverageSummary]:
@@ -236,17 +249,28 @@ class SupplierAnalyticsService:
         Returns:
             list[SupplierProvinceSummary]: Breakdown of supplier counts by province.
         """
-        raw_records = await self.repository.get_province_summary(
-            region=region,
-            province=province,
-            min_suppliers=min_suppliers,
-        )
+        suppliers = await self.repository.get_all_suppliers()
+        geographic_mapping = await self._get_geographic_map()
+        region_filter = region.strip().lower() if region and region.strip() else None
+        province_filter = province.strip().lower() if province and province.strip() else None
+
+        province_counter: Counter[str] = Counter()
+        for supplier in suppliers:
+            geo = geographic_mapping.get(supplier.get("ubigeo_code", ""), {})
+            loc = supplier.get("location") or {}
+            sup_region = str(loc.get("region") or geo.get("region") or DEFAULT_REGION_NAME).strip()
+            sup_province = str(loc.get("province") or geo.get("province") or DEFAULT_PROVINCE_NAME).strip()
+            if region_filter and sup_region.lower() != region_filter:
+                continue
+            if province_filter and province_filter not in sup_province.lower():
+                continue
+            province_counter[sup_province] += 1
+
+        ordered = sorted(province_counter.items(), key=lambda item: (-item[1], item[0]))
         return [
-            SupplierProvinceSummary(
-                province=str(record.get("_id") or DEFAULT_PROVINCE_NAME),
-                supplier_count=int(record.get("supplier_count", 0)),
-            )
-            for record in raw_records
+            SupplierProvinceSummary(province=prov_name, supplier_count=count)
+            for prov_name, count in ordered
+            if min_suppliers is None or count >= min_suppliers
         ]
 
     async def get_completeness_summary(self) -> list[SupplierCompletenessSummary]:
@@ -259,15 +283,11 @@ class SupplierAnalyticsService:
         profile_counter: Counter[str] = Counter()
 
         for supplier in suppliers:
-            has_ruc = bool(supplier.get("ruc") and str(supplier.get("ruc")).strip())
-            has_address = bool(supplier.get("address") and str(supplier.get("address")).strip())
-            has_contact = bool(
-                (supplier.get("phone") and str(supplier.get("phone")).strip())
-                or (supplier.get("email") and str(supplier.get("email")).strip())
+            status_name = (
+                PROFILE_STATUS_COMPLETE
+                if _is_supplier_profile_complete(supplier)
+                else PROFILE_STATUS_INCOMPLETE
             )
-            # Profile is deemed complete only when all mandatory identification fields are present
-            is_complete = has_ruc and has_address and has_contact
-            status_name = PROFILE_STATUS_COMPLETE if is_complete else PROFILE_STATUS_INCOMPLETE
             profile_counter[status_name] += 1
 
         ordered_profiles = sorted(profile_counter.items(), key=lambda item: item[0])

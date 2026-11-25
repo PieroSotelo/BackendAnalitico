@@ -11,7 +11,14 @@ class SqlServerConnectionError(RuntimeError):
 
 
 def build_connection_string(settings: Any | None = None) -> str:
-    """Builds a SQL Server connection string for local or RDS deployments."""
+    """Builds a SQL Server connection string for local or RDS deployments.
+
+    Args:
+        settings: Optional settings object overriding the cached configuration.
+
+    Returns:
+        str: Formatted ODBC connection string.
+    """
     current_settings = settings or get_settings()
     server = f"{current_settings.sqlserver_host},{current_settings.sqlserver_port}"
     options = [
@@ -38,7 +45,14 @@ def build_connection_string(settings: Any | None = None) -> str:
 
 
 def get_sql_connection():
-    """Opens a SQL Server connection using the configured environment."""
+    """Opens a SQL Server connection using the configured environment.
+
+    Returns:
+        pyodbc.Connection: Active SQL Server database connection.
+
+    Raises:
+        SqlServerConnectionError: If pyodbc is missing or the connection fails.
+    """
     try:
         import pyodbc
     except ImportError as exc:

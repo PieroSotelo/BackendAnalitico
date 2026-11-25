@@ -258,11 +258,18 @@ class ProductAnalyticsService:
 
         summary_results = [
             ProductSupplierSummary(
-                supplier_commercial_name=name, supplier_ruc=ruc, product_count=data["count"],
-                average_unit_price=round(sum(data["prices"]) / len(data["prices"]), 2) if data["prices"] else 0.0,
-                products=data["names"],
+                supplier_commercial_name=name,
+                supplier_ruc=ruc,
+                product_count=supplier_metrics["count"],
+                average_unit_price=round(
+                    sum(supplier_metrics["prices"]) / len(supplier_metrics["prices"]),
+                    2,
+                )
+                if supplier_metrics["prices"]
+                else 0.0,
+                products=supplier_metrics["names"],
             )
-            for (name, ruc), data in grouped_suppliers.items()
+            for (name, ruc), supplier_metrics in grouped_suppliers.items()
         ]
         summary_results.sort(key=lambda item: (-item.product_count, item.supplier_commercial_name))
         return summary_results
