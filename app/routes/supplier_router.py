@@ -3,38 +3,23 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.config.settings import get_settings
-from app.database.mongodb import get_database
 from app.models.supplier_model import (
     SupplierCompletenessSummary,
     SupplierContactCoverageSummary,
     SupplierContactsSummary,
-    SupplierProvinceSummary,
     SupplierRegionSummary,
     SupplierResponse,
 )
-from app.repositories.supplier_repository import SupplierRepository
+from app.routes.supplier_dependencies import get_supplier_service
+from app.routes.supplier_province_router import (
+    get_province_summary,
+    router as province_router,
+)
 from app.services.analytics.supplier_service import SupplierAnalyticsService
 
 router = APIRouter(prefix="/suppliers/analytics", tags=["Suppliers"])
-
-
-def get_supplier_service(
-    database: Annotated[AsyncIOMotorDatabase, Depends(get_database)],
-) -> SupplierAnalyticsService:
-    """Builds the supplier analytics service using the database dependency.
-
-    Args:
-        database: Active MongoDB database connection.
-
-    Returns:
-        SupplierAnalyticsService: Configured supplier analytics service instance.
-    """
-    settings = get_settings()
-    repository = SupplierRepository(database, settings.suppliers_collection)
-    return SupplierAnalyticsService(repository)
+__all__ = ["get_province_summary", "get_supplier_service", "router"]
 
 
 @router.get(
@@ -85,7 +70,9 @@ async def get_contacts_summary(
 )
 async def get_suppliers(
     ruc: Annotated[str | None, Query(description="Filtrar por RUC exacto")] = None,
-    commercial_name: Annotated[str | None, Query(description="Buscar por nombre comercial")] = None,
+    commercial_name: Annotated[
+        str | None, Query(description="Buscar por nombre comercial")
+    ] = None,
     service: SupplierAnalyticsService = Depends(get_supplier_service),
 ) -> list[SupplierResponse]:
     """Retrieves suppliers matching optional RUC or commercial name filters.
@@ -110,7 +97,7 @@ async def get_suppliers(
 async def get_contact_coverage_summary(
     service: SupplierAnalyticsService = Depends(get_supplier_service),
 ) -> list[SupplierContactCoverageSummary]:
-    """Retrieves distribution of suppliers by contact channel availability.
+    """Retrieves supplier contact channel availability.
 
     Args:
         service: Injected supplier analytics service.
@@ -119,65 +106,6 @@ async def get_contact_coverage_summary(
         list[SupplierContactCoverageSummary]: Contact availability breakdown.
     """
     return await service.get_contact_coverage_summary()
-
-
-@router.get(
-    "/province-summary",
-    response_model=list[SupplierProvinceSummary],
-    summary="Resumen de proveedores por provincia",
-    description=(
-        "Agrupa proveedores por provincia aplicando agregación en MongoDB. "
-        "Admite parámetros dinámicos para filtrar por región, nombre o coincidencia "
-        "de provincia y umbral mínimo de proveedores."
-    ),
-)
-async def get_province_summary(
-    region: Annotated[
-        str | None,
-        Query(
-            min_length=1,
-            max_length=50,
-            pattern=r".*\S.*",
-            description="Filtrar por nombre de región (hasta 50 caracteres)",
-        ),
-    ] = None,
-    province: Annotated[
-        str | None,
-        Query(
-            min_length=1,
-            max_length=50,
-            pattern=r".*\S.*",
-            description="Filtrar por nombre o coincidencia de provincia (hasta 50 caracteres)",
-        ),
-    ] = None,
-    min_suppliers: Annotated[
-        int | None,
-        Query(
-            ge=1,
-            le=10000,
-            description="Filtrar provincias con una cantidad mínima de proveedores (>= 1)",
-        ),
-    ] = None,
-    service: SupplierAnalyticsService = Depends(get_supplier_service),
-) -> list[SupplierProvinceSummary]:
-    """Retrieves distribution of suppliers by province with dynamic filters.
-
-    Args:
-        region: Optional region name filter.
-        province: Optional province name search filter.
-        min_suppliers: Optional minimum supplier count threshold.
-        service: Injected supplier analytics service.
-
-    Returns:
-        list[SupplierProvinceSummary]: Provincial supplier distribution.
-    """
-    cleaned_region = region.strip() if region else None
-    cleaned_province = province.strip() if province else None
-    return await service.get_province_summary(
-        region=cleaned_region,
-        province=cleaned_province,
-        min_suppliers=min_suppliers,
-    )
 
 
 @router.get(
@@ -198,3 +126,6 @@ async def get_completeness_summary(
         list[SupplierCompletenessSummary]: Completeness status summary.
     """
     return await service.get_completeness_summary()
+
+
+router.include_router(province_router)

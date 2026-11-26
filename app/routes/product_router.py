@@ -2,13 +2,10 @@
 
 from typing import Annotated
 
-from datetime import datetime
-
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.database.mongodb import get_database
-from app.database.sqlserver import SqlServerConnectionError
 from app.models.product_model import (
     ExpiringProductResponse,
     ProductCategorySummary,
@@ -17,18 +14,20 @@ from app.models.product_model import (
     ProductPriceRangeSummary,
     ProductSupplierSummary,
 )
-from app.models.sales_model import ProductSalesSummary
 from app.repositories.product_repository import ProductRepository
-from app.repositories.sqlserver.sales_repository import SalesRepository
+from app.routes.product_sales_router import (
+    get_sales_summary,
+    router as sales_router,
+)
 from app.services.analytics.product_service import (
     DEFAULT_EXPIRATION_DAYS,
     ProductAnalyticsService,
 )
-from app.services.analytics.sales_service import SalesAnalyticsService
+
+__all__ = ["get_sales_summary", "router"]
 
 MIN_EXPIRATION_DAYS = 1
 MAX_EXPIRATION_DAYS = 3650
-MAX_PRODUCT_ID_LENGTH = 24
 
 router = APIRouter(prefix="/products/analytics", tags=["Products"])
 
@@ -46,11 +45,6 @@ def get_product_service(
     """
     repository = ProductRepository(database)
     return ProductAnalyticsService(repository)
-
-
-def get_sales_service() -> SalesAnalyticsService:
-    """Builds the SQL Server sales analytics service."""
-    return SalesAnalyticsService(SalesRepository())
 
 
 @router.get(
@@ -182,46 +176,4 @@ async def get_expiration_summary(
     return await service.get_expiration_summary()
 
 
-@router.get(
-    "/sales-summary",
-    response_model=list[ProductSalesSummary],
-    summary="Resumen de ventas por producto",
-    description=(
-        "Agrega order_details y sale_order por producto. Permite filtrar "
-        "por producto, estado y rango de fechas."
-    ),
-)
-async def get_sales_summary(
-    product_id: Annotated[
-        str | None,
-        Query(min_length=1, max_length=MAX_PRODUCT_ID_LENGTH),
-    ] = None,
-    status: Annotated[
-        str | None,
-        Query(min_length=1, max_length=1, pattern="^[A-Za-z]$"),
-    ] = None,
-    date_from: Annotated[
-        datetime | None,
-        Query(description="Fecha inicial inclusiva en formato ISO-8601"),
-    ] = None,
-    date_to: Annotated[
-        datetime | None,
-        Query(description="Fecha final exclusiva en formato ISO-8601"),
-    ] = None,
-    service: SalesAnalyticsService = Depends(get_sales_service),
-) -> list[ProductSalesSummary]:
-    """Returns SQL Server sales aggregates for products."""
-    if date_from is not None and date_to is not None and date_from >= date_to:
-        raise HTTPException(
-            status_code=422,
-            detail="date_from debe ser menor que date_to.",
-        )
-    try:
-        return await service.get_product_sales_summary(
-            product_id.strip() if product_id else None,
-            status.upper() if status else None,
-            date_from,
-            date_to,
-        )
-    except SqlServerConnectionError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+router.include_router(sales_router)

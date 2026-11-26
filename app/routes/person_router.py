@@ -3,65 +3,24 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
-from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.database.mongodb import get_database
 from app.models.person_model import (
     PersonContactSummary,
     PersonDocumentSummary,
     PersonLocationSummary,
-    PersonRegistrationTrend,
     PersonResponse,
     PersonRoleLocationSummary,
     PersonRoleSummary,
 )
-from app.repositories.person_repository import PersonRepository
+from app.routes.person_dependencies import get_person_service
+from app.routes.person_registration_router import (
+    get_registration_trend,
+    router as registration_router,
+)
 from app.services.analytics.person_service import PersonAnalyticsService
 
 router = APIRouter(prefix="/persons/analytics", tags=["Persons"])
-
-
-def get_person_service(
-    database: Annotated[AsyncIOMotorDatabase, Depends(get_database)],
-) -> PersonAnalyticsService:
-    """Builds the person analytics service using the database dependency.
-
-    Args:
-        database: Active MongoDB database connection.
-
-    Returns:
-        PersonAnalyticsService: Configured person analytics service instance.
-    """
-    repository = PersonRepository(database)
-    return PersonAnalyticsService(repository)
-
-
-@router.get(
-    "/registration-trend",
-    response_model=PersonRegistrationTrend,
-    summary="Altas mensuales de personas",
-    description=(
-        "Cuenta personas por mes calendario de created_date en la zona "
-        "America/Lima, incluyendo activas e inactivas. created_date se almacena "
-        "como BSON Date; los datetime sin zona devueltos por MongoDB se "
-        "interpretan como UTC. Los registros sin fecha, nulos o cuyo tipo no "
-        "sea BSON Date se excluyen y se informan en "
-        "excluded_without_created_date."
-    ),
-)
-async def get_registration_trend(
-    months: Annotated[
-        int,
-        Query(
-            ge=1,
-            le=60,
-            description="Cantidad de meses calendario, incluyendo el mes actual",
-        ),
-    ] = 12,
-    service: PersonAnalyticsService = Depends(get_person_service),
-) -> PersonRegistrationTrend:
-    """Retrieves monthly person registrations and the count excluded for dates."""
-    return await service.get_registration_trend(months)
+__all__ = ["get_registration_trend", "get_person_service", "router"]
 
 
 @router.get(
@@ -212,3 +171,6 @@ async def get_document_summary(
         list[PersonDocumentSummary]: Document availability breakdown.
     """
     return await service.get_document_summary()
+
+
+router.include_router(registration_router)

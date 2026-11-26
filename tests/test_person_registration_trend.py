@@ -10,9 +10,8 @@ from pydantic import TypeAdapter, ValidationError
 
 from app.main import app
 from app.models.person_model import PersonRegistrationTrend
-from app.repositories.person_repository import PersonRepository
 from app.routes.person_router import get_registration_trend
-from app.services.analytics import person_service
+from app.services.analytics import person_helpers
 from app.services.analytics.person_service import PersonAnalyticsService
 
 LIMA = ZoneInfo("America/Lima")
@@ -59,7 +58,6 @@ class TestPersonRegistrationTrendRoute(unittest.IsolatedAsyncioTestCase):
             get_registration_trend, include_extras=True
         )["months"]
         adapter = TypeAdapter(months_annotation)
-
         for value in (0, 61):
             with self.subTest(months=value):
                 with self.assertRaises(ValidationError):
@@ -68,35 +66,37 @@ class TestPersonRegistrationTrendRoute(unittest.IsolatedAsyncioTestCase):
         operation = app.openapi()["paths"][
             "/persons/analytics/registration-trend"
         ]["get"]
-        months_parameter = next(
-            parameter for parameter in operation["parameters"]
-            if parameter["name"] == "months"
+        parameter = next(
+            item for item in operation["parameters"] if item["name"] == "months"
         )
-        self.assertEqual(months_parameter["schema"]["minimum"], 1)
-        self.assertEqual(months_parameter["schema"]["maximum"], 60)
-        self.assertEqual(months_parameter["schema"]["default"], 12)
+        self.assertEqual(parameter["schema"]["minimum"], 1)
+        self.assertEqual(parameter["schema"]["maximum"], 60)
+        self.assertEqual(parameter["schema"]["default"], 12)
 
 
 class TestPersonRegistrationTrendService(unittest.IsolatedAsyncioTestCase):
-    """Validates calendar windows, zero-fill, and chronological output."""
+    """Validates calendar windows, zero-fill, and date exclusion behavior."""
 
     def setUp(self) -> None:
         self.repository = MagicMock()
-        self.repository.get_registration_trend = AsyncMock(
-            return_value={
-                "months": [
-                    {"year": 2026, "month": 4, "person_count": 3},
-                    {"year": 2026, "month": 2, "person_count": 1},
-                ],
-                "excluded_without_created_date": 2,
-            }
-        )
+        self.repository.get_all_persons = AsyncMock(return_value=[])
         self.service = PersonAnalyticsService(self.repository)
 
     async def test_counts_are_chronological_and_empty_months_are_zero(self) -> None:
         FixedDateTime.current = datetime(2026, 4, 15, 12, tzinfo=LIMA)
+        self.repository.get_all_persons.return_value = [
+            {"created_date": FixedDateTime(2026, 2, 1, tzinfo=LIMA)},
+            {
+                "created_date": FixedDateTime(2026, 4, 1, tzinfo=LIMA),
+                "status": "I",
+            },
+            {"created_date": FixedDateTime(2026, 4, 20, tzinfo=LIMA)},
+            {"created_date": FixedDateTime(2026, 4, 30, tzinfo=LIMA)},
+            {"created_date": None},
+            {"created_date": "invalid"},
+        ]
 
-        with patch.object(person_service, "datetime", FixedDateTime):
+        with patch.object(person_helpers, "datetime", FixedDateTime):
             response = await self.service.get_registration_trend(4)
 
         self.assertEqual(
@@ -108,87 +108,25 @@ class TestPersonRegistrationTrendService(unittest.IsolatedAsyncioTestCase):
             [0, 1, 0, 3],
         )
         self.assertEqual(response.excluded_without_created_date, 2)
-        start_date, end_date = self.repository.get_registration_trend.await_args.args
-        self.assertEqual(start_date, datetime(2026, 1, 1, tzinfo=LIMA))
-        self.assertEqual(end_date, datetime(2026, 5, 1, tzinfo=LIMA))
+        self.repository.get_all_persons.assert_awaited_once()
 
-    async def test_calendar_window_crosses_year_boundary(self) -> None:
+    async def test_calendar_window_crosses_year_and_excludes_end_boundary(self) -> None:
         FixedDateTime.current = datetime(2026, 1, 10, 8, tzinfo=LIMA)
+        self.repository.get_all_persons.return_value = [
+            {"created_date": FixedDateTime(2025, 11, 1, tzinfo=LIMA)},
+            {"created_date": FixedDateTime(2025, 10, 31, 23, 59, tzinfo=LIMA)},
+            {"created_date": FixedDateTime(2026, 2, 1, tzinfo=LIMA)},
+        ]
 
-        with patch.object(person_service, "datetime", FixedDateTime):
+        with patch.object(person_helpers, "datetime", FixedDateTime):
             response = await self.service.get_registration_trend(3)
 
         self.assertEqual(
             [month.period for month in response.months],
             ["2025-11", "2025-12", "2026-01"],
         )
-        start_date, end_date = self.repository.get_registration_trend.await_args.args
-        self.assertEqual(start_date, datetime(2025, 11, 1, tzinfo=LIMA))
-        self.assertEqual(end_date, datetime(2026, 2, 1, tzinfo=LIMA))
-
-
-class TestPersonRegistrationTrendRepository(unittest.IsolatedAsyncioTestCase):
-    """Validates the Mongo aggregation used for monthly counts."""
-
-    async def asyncSetUp(self) -> None:
-        self.repository = PersonRepository.__new__(PersonRepository)
-        self.repository.collection = MagicMock()
-        self.cursor = MagicMock()
-        self.cursor.to_list = AsyncMock(
-            return_value=[
-                {
-                    "months": [
-                        {"year": 2026, "month": 1, "person_count": 2},
-                        {"year": 2026, "month": 2, "person_count": 1},
-                    ],
-                    "excluded": [{"count": 3}],
-                }
-            ]
-        )
-        self.repository.collection.aggregate.return_value = self.cursor
-
-    async def test_date_boundaries_and_inactive_people_are_not_filtered(self) -> None:
-        start_date = datetime(2025, 12, 1, tzinfo=LIMA)
-        end_date = datetime(2026, 2, 1, tzinfo=LIMA)
-
-        response = await self.repository.get_registration_trend(start_date, end_date)
-
-        pipeline = self.repository.collection.aggregate.call_args.args[0]
-        facets = pipeline[0]["$facet"]
-        date_filter = facets["months"][0]["$match"]["$and"]
         self.assertEqual(
-            date_filter[0]["created_date"],
-            {
-                "$gte": start_date,
-                "$lt": end_date,
-            },
+            [month.person_count for month in response.months],
+            [1, 0, 0],
         )
-        self.assertEqual(
-            date_filter[1]["$expr"],
-            {"$eq": [{"$type": "$created_date"}, "date"]},
-        )
-        self.assertEqual(
-            facets["months"][1]["$group"]["_id"]["$dateTrunc"]["timezone"],
-            "America/Lima",
-        )
-        self.assertNotIn("status", str(pipeline).lower())
-        self.assertNotIn("active", str(pipeline).lower())
-        self.assertEqual(len(response["months"]), 2)
-
-    async def test_missing_null_and_invalid_date_types_are_reported(self) -> None:
-        start_date = datetime(2026, 1, 1, tzinfo=LIMA)
-        end_date = datetime(2026, 2, 1, tzinfo=LIMA)
-
-        response = await self.repository.get_registration_trend(start_date, end_date)
-
-        pipeline = self.repository.collection.aggregate.call_args.args[0]
-        excluded_filter = pipeline[0]["$facet"]["excluded"][0]["$match"]["$expr"]
-        self.assertEqual(
-            excluded_filter,
-            {"$ne": [{"$type": "$created_date"}, "date"]},
-        )
-        self.assertEqual(response["excluded_without_created_date"], 3)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.assertEqual(response.excluded_without_created_date, 0)

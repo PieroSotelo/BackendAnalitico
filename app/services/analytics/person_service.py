@@ -1,67 +1,27 @@
 """Analytics service for person business metrics and indicators."""
 
 from collections import Counter
-from datetime import datetime, timezone
-from typing import Any
-from zoneinfo import ZoneInfo
 
 from app.models.person_model import (
     PersonContactSummary,
     PersonDocumentSummary,
     PersonLocationSummary,
-    PersonRegistrationMonth,
     PersonRegistrationTrend,
     PersonResponse,
     PersonRoleLocationSummary,
     PersonRoleSummary,
 )
 from app.repositories.person_repository import PersonRepository
-from app.services.analytics.contact_helpers import (
-    get_contact_channels,
-    has_non_empty_text,
+from app.services.analytics.contact_helpers import has_non_empty_text
+from app.services.analytics.person_helpers import (
+    DEFAULT_DISTRICT_NAME,
+    DEFAULT_ROLE_NAME,
+    DOC_STATUS_MISSING,
+    DOC_STATUS_PRESENT,
+    _build_registration_trend,
+    _build_role_location_summary,
+    _classify_person_contact,
 )
-
-DEFAULT_ROLE_NAME = "Sin rol"
-DEFAULT_DISTRICT_NAME = "Sin distrito"
-DEFAULT_LOCATION_NAME = "Sin ubicacion"
-DOC_STATUS_PRESENT = "con_documento"
-DOC_STATUS_MISSING = "sin_documento"
-CONTACT_STATUS_BOTH = "telefono_y_correo"
-CONTACT_STATUS_PHONE = "solo_telefono"
-CONTACT_STATUS_EMAIL = "solo_correo"
-CONTACT_STATUS_NONE = "sin_contacto"
-BUSINESS_TIMEZONE = ZoneInfo("America/Lima")
-
-
-def _shift_month(value: datetime, offset: int) -> datetime:
-    """Returns the first day of a month shifted by offset calendar months."""
-    month_index = value.year * 12 + value.month - 1 + offset
-    return datetime(
-        month_index // 12,
-        month_index % 12 + 1,
-        1,
-        tzinfo=value.tzinfo,
-    )
-
-
-def _classify_person_contact(person: dict[str, Any]) -> str:
-    """Classifies a person by the availability of phone and email."""
-    has_phone, has_email = get_contact_channels(person)
-    if has_phone and has_email:
-        return CONTACT_STATUS_BOTH
-    if has_phone:
-        return CONTACT_STATUS_PHONE
-    if has_email:
-        return CONTACT_STATUS_EMAIL
-    return CONTACT_STATUS_NONE
-
-
-def _normalize_created_date(raw_date: Any) -> datetime | None:
-    """Normalizes a person created_date into the business timezone."""
-    if not isinstance(raw_date, datetime):
-        return None
-    aware = raw_date.replace(tzinfo=timezone.utc) if raw_date.tzinfo is None else raw_date
-    return aware.astimezone(BUSINESS_TIMEZONE)
 
 
 class PersonAnalyticsService:
@@ -129,8 +89,8 @@ class PersonAnalyticsService:
 
         location_counter: Counter[str] = Counter()
         for person in persons:
-            geo_code = person.get("ubigeo_code")
-            district = location_map.get(geo_code)
+            geographic_code = person.get("ubigeo_code")
+            district = location_map.get(geographic_code)
             location_name = district.strip() if isinstance(district, str) else ""
             location_counter[location_name or DEFAULT_DISTRICT_NAME] += 1
 
@@ -176,23 +136,9 @@ class PersonAnalyticsService:
         }
         role_filter = role.strip() if role and role.strip() else None
         region_filter = region.strip().lower() if region and region.strip() else None
-
-        grouped: Counter[tuple[str, str]] = Counter()
-        for person in persons:
-            person_role = str(person.get("role") or "").strip() or DEFAULT_ROLE_NAME
-            if role_filter and person_role != role_filter:
-                continue
-            raw_region = region_map.get(person.get("ubigeo_code"))
-            person_region = str(raw_region).strip() if raw_region else DEFAULT_LOCATION_NAME
-            if region_filter and region_filter not in person_region.lower():
-                continue
-            grouped[(person_role, person_region)] += 1
-
-        ordered = sorted(grouped.items(), key=lambda item: (-item[1], item[0][0], item[0][1]))
-        return [
-            PersonRoleLocationSummary(role=item_role, location=item_loc, person_count=count)
-            for (item_role, item_loc), count in ordered
-        ]
+        return _build_role_location_summary(
+            persons, region_map, role_filter, region_filter
+        )
 
     async def get_document_summary(self) -> list[PersonDocumentSummary]:
         """Calculates distribution of persons by identity document presence.
@@ -225,32 +171,5 @@ class PersonAnalyticsService:
         Returns:
             PersonRegistrationTrend: Monthly registration counts and excluded count.
         """
-        current_month = datetime.now(BUSINESS_TIMEZONE).replace(
-            day=1, hour=0, minute=0, second=0, microsecond=0
-        )
-        start_date = _shift_month(current_month, -(months - 1))
-        end_date = _shift_month(current_month, 1)
-
         persons = await self.repository.get_all_persons()
-        counts: Counter[tuple[int, int]] = Counter()
-        excluded = 0
-        for person in persons:
-            created = _normalize_created_date(person.get("created_date"))
-            if created is None:
-                excluded += 1
-            elif start_date <= created < end_date:
-                counts[(created.year, created.month)] += 1
-
-        periods = [_shift_month(start_date, offset) for offset in range(months)]
-        return PersonRegistrationTrend(
-            months=[
-                PersonRegistrationMonth(
-                    year=period.year,
-                    month=period.month,
-                    period=f"{period.year:04d}-{period.month:02d}",
-                    person_count=counts.get((period.year, period.month), 0),
-                )
-                for period in periods
-            ],
-            excluded_without_created_date=excluded,
-        )
+        return _build_registration_trend(persons, months)

@@ -1,9 +1,15 @@
 """HTTP endpoints for transactional module dashboard analytics."""
 
-from typing import Annotated
+from collections.abc import Awaitable
+from typing import Annotated, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.config.constants import (
+    DEFAULT_ANALYTICS_MONTHS,
+    MAX_ANALYTICS_MONTHS,
+    MIN_ANALYTICS_MONTHS,
+)
 from app.database.sqlserver import SqlServerConnectionError
 from app.models.operations_model import (
     MonthlySalesSummary,
@@ -11,14 +17,27 @@ from app.models.operations_model import (
     PaymentMethodSummary,
     StockWarehouseSummary,
 )
-from app.repositories.operations_repository import OperationsRepository
+from app.repositories.sqlserver.operations_repository import OperationsRepository
 from app.services.analytics.operations_service import OperationsAnalyticsService
 
 router = APIRouter(tags=["Dashboard Analytics"])
+T = TypeVar("T")
+
+
+async def _run_sqlserver_request(request: Awaitable[T]) -> T:
+    """Converts SQL Server connection failures to an HTTP service error."""
+    try:
+        return await request
+    except SqlServerConnectionError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 def get_operations_service() -> OperationsAnalyticsService:
-    """Builds the SQL Server analytics service."""
+    """Builds the SQL Server analytics service.
+
+    Returns:
+        OperationsAnalyticsService: Service connected to the SQL Server repository.
+    """
     return OperationsAnalyticsService(OperationsRepository())
 
 
@@ -28,13 +47,13 @@ def get_operations_service() -> OperationsAnalyticsService:
     summary="Resumen mensual de ventas",
 )
 async def get_monthly_sales_summary(
-    months: Annotated[int, Query(ge=1, le=60)] = 12,
+    months: Annotated[
+        int, Query(ge=MIN_ANALYTICS_MONTHS, le=MAX_ANALYTICS_MONTHS)
+    ] = DEFAULT_ANALYTICS_MONTHS,
     service: OperationsAnalyticsService = Depends(get_operations_service),
 ) -> list[MonthlySalesSummary]:
-    try:
-        return await service.get_monthly_sales_summary(months)
-    except SqlServerConnectionError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    """Returns monthly sales counts and totals."""
+    return await _run_sqlserver_request(service.get_monthly_sales_summary(months))
 
 
 @router.get(
@@ -43,13 +62,13 @@ async def get_monthly_sales_summary(
     summary="Resumen de ventas por método de pago",
 )
 async def get_payment_method_summary(
-    months: Annotated[int, Query(ge=1, le=60)] = 12,
+    months: Annotated[
+        int, Query(ge=MIN_ANALYTICS_MONTHS, le=MAX_ANALYTICS_MONTHS)
+    ] = DEFAULT_ANALYTICS_MONTHS,
     service: OperationsAnalyticsService = Depends(get_operations_service),
 ) -> list[PaymentMethodSummary]:
-    try:
-        return await service.get_payment_method_summary(months)
-    except SqlServerConnectionError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    """Returns sales counts grouped by payment method."""
+    return await _run_sqlserver_request(service.get_payment_method_summary(months))
 
 
 @router.get(
@@ -60,10 +79,8 @@ async def get_payment_method_summary(
 async def get_stock_warehouse_summary(
     service: OperationsAnalyticsService = Depends(get_operations_service),
 ) -> list[StockWarehouseSummary]:
-    try:
-        return await service.get_stock_warehouse_summary()
-    except SqlServerConnectionError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    """Returns active inventory totals grouped by warehouse."""
+    return await _run_sqlserver_request(service.get_stock_warehouse_summary())
 
 
 @router.get(
@@ -74,7 +91,5 @@ async def get_stock_warehouse_summary(
 async def get_movement_type_summary(
     service: OperationsAnalyticsService = Depends(get_operations_service),
 ) -> list[MovementTypeSummary]:
-    try:
-        return await service.get_movement_type_summary()
-    except SqlServerConnectionError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    """Returns movement counts and totals grouped by type."""
+    return await _run_sqlserver_request(service.get_movement_type_summary())

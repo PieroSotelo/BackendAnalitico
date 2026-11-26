@@ -1,6 +1,7 @@
 """Tests for SQL Server-backed transactional dashboard analytics."""
 
 import unittest
+from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import HTTPException
@@ -13,7 +14,7 @@ from app.models.operations_model import (
     StockWarehouseSummary,
 )
 from app.main import app
-from app.repositories.operations_repository import OperationsRepository
+from app.repositories.sqlserver.operations_repository import OperationsRepository
 from app.routes.operations_router import (
     get_monthly_sales_summary,
     get_movement_type_summary,
@@ -26,12 +27,26 @@ from app.services.analytics.operations_service import OperationsAnalyticsService
 class TestOperationsAnalyticsService(unittest.IsolatedAsyncioTestCase):
     async def test_validates_sales_aggregates(self) -> None:
         repository = MagicMock()
-        repository.get_monthly_sales_summary = AsyncMock(
-            return_value=[{"period": "2026-01", "order_count": 3, "sales_total": 125.5}]
-        )
-        repository.get_payment_method_summary = AsyncMock(
+        repository.get_sales_records = AsyncMock(
             return_value=[
-                {"payment_method": "EF", "order_count": 2, "sales_total": 50.0}
+                {
+                    "order_id": 1,
+                    "sale_date": datetime(2026, 1, 5),
+                    "total": 10.25,
+                    "payment_method": "EF",
+                },
+                {
+                    "order_id": 2,
+                    "sale_date": datetime(2026, 1, 10),
+                    "total": 20,
+                    "payment_method": "EF",
+                },
+                {
+                    "order_id": 3,
+                    "sale_date": datetime(2026, 1, 15),
+                    "total": 5,
+                    "payment_method": " ",
+                },
             ]
         )
         service = OperationsAnalyticsService(repository)
@@ -39,20 +54,39 @@ class TestOperationsAnalyticsService(unittest.IsolatedAsyncioTestCase):
         monthly = await service.get_monthly_sales_summary(12)
         methods = await service.get_payment_method_summary(12)
 
-        self.assertEqual(monthly, [MonthlySalesSummary(period="2026-01", order_count=3, sales_total=125.5)])
-        self.assertEqual(methods, [PaymentMethodSummary(payment_method="EF", order_count=2, sales_total=50)])
-        repository.get_monthly_sales_summary.assert_awaited_once_with(12)
-        repository.get_payment_method_summary.assert_awaited_once_with(12)
+        self.assertEqual(
+            monthly,
+            [MonthlySalesSummary(period="2026-01", order_count=3, sales_total=35.25)],
+        )
+        self.assertEqual(
+            methods,
+            [
+                PaymentMethodSummary(
+                    payment_method="EF", order_count=2, sales_total=30.25
+                ),
+                PaymentMethodSummary(
+                    payment_method="NA", order_count=1, sales_total=5
+                ),
+            ],
+        )
+        self.assertEqual(repository.get_sales_records.await_count, 2)
+        repository.get_sales_records.assert_awaited_with(12)
 
     async def test_validates_stock_and_movement_aggregates(self) -> None:
         repository = MagicMock()
-        repository.get_stock_warehouse_summary = AsyncMock(
+        repository.get_stock_records = AsyncMock(
             return_value=[
-                {"warehouse_id": "warehouse-1", "product_count": 4, "total_quantity": 20}
+                {"warehouse_id": "warehouse-1", "product_id": "p1", "quantity": 8},
+                {"warehouse_id": "warehouse-1", "product_id": "p1", "quantity": 4},
+                {"warehouse_id": "warehouse-1", "product_id": "p2", "quantity": 8},
+                {"warehouse_id": "warehouse-2", "product_id": "p3", "quantity": 7},
             ]
         )
-        repository.get_movement_type_summary = AsyncMock(
-            return_value=[{"movement_type": "E", "movement_count": 2, "total_quantity": 8}]
+        repository.get_movement_records = AsyncMock(
+            return_value=[
+                {"movement_type": "E", "quantity": 4},
+                {"movement_type": "E", "quantity": 4},
+            ]
         )
         service = OperationsAnalyticsService(repository)
 
@@ -61,7 +95,14 @@ class TestOperationsAnalyticsService(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             stock,
-            [StockWarehouseSummary(warehouse_id="warehouse-1", product_count=4, total_quantity=20)],
+            [
+                StockWarehouseSummary(
+                    warehouse_id="warehouse-1", product_count=2, total_quantity=20
+                ),
+                StockWarehouseSummary(
+                    warehouse_id="warehouse-2", product_count=1, total_quantity=7
+                ),
+            ],
         )
         self.assertEqual(
             movements,
@@ -122,25 +163,41 @@ class TestOperationsAnalyticsOpenApi(unittest.TestCase):
 
 
 class TestOperationsRepository(unittest.IsolatedAsyncioTestCase):
-    @patch("app.repositories.operations_repository.close_sql_connection")
-    @patch("app.repositories.operations_repository.get_sql_connection")
-    async def test_monthly_sales_uses_month_parameter_and_maps_rows(
+    @patch("app.database.sqlserver.close_sql_connection")
+    @patch("app.database.sqlserver.get_sql_connection")
+    async def test_sales_records_use_month_parameter_without_aggregation(
         self, get_connection: MagicMock, close_connection: MagicMock
     ) -> None:
         cursor = MagicMock()
         cursor.fetchall.return_value = [
-            MagicMock(period="2026-01", order_count=2, sales_total=12.5)
+            MagicMock(
+                order_id=7,
+                sale_date=datetime(2026, 1, 1),
+                total=12.5,
+                payment_method="EF",
+            )
         ]
         connection = MagicMock()
         connection.cursor.return_value = cursor
         get_connection.return_value = connection
 
-        rows = await OperationsRepository().get_monthly_sales_summary(12)
+        rows = await OperationsRepository().get_sales_records(12)
 
         self.assertEqual(
             rows,
-            [{"period": "2026-01", "order_count": 2, "sales_total": 12.5}],
+            [
+                {
+                    "order_id": 7,
+                    "sale_date": datetime(2026, 1, 1),
+                    "total": 12.5,
+                    "payment_method": "EF",
+                }
+            ],
         )
         cursor.execute.assert_called_once()
         self.assertEqual(cursor.execute.call_args.args[1], [12])
+        query = cursor.execute.call_args.args[0]
+        self.assertNotIn("COUNT(", query.upper())
+        self.assertNotIn("SUM(", query.upper())
+        self.assertNotIn("GROUP BY", query.upper())
         close_connection.assert_called_once_with(connection)

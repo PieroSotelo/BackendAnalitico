@@ -17,7 +17,7 @@ class PersonResponse(BaseModel):
     phone: str | None = None
     email: str | None = None
     street: str | None = None
-    ubigeo_code: str | None = None
+    geographic_code: str | None = Field(default=None, alias="ubigeo_code")
     role: str
 
 

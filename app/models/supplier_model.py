@@ -5,7 +5,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class UbigeoResponse(BaseModel):
+class GeographicLocationResponse(BaseModel):
     """Geographic location information for a supplier."""
 
     model_config = ConfigDict(from_attributes=True)
@@ -23,12 +23,12 @@ class SupplierResponse(BaseModel):
     id: str = Field(alias="_id", description="MongoDB identifier converted to string")
     commercial_name: str
     ruc: str
-    location: UbigeoResponse | None = None
+    location: GeographicLocationResponse | None = None
     contacts: list[Any] = Field(default_factory=list)
     phone: str | None = None
     email: str | None = None
     address: str | None = None
-    ubigeo_code: str | None = None
+    geographic_code: str | None = Field(default=None, alias="ubigeo_code")
 
 
 class SupplierRegionSummary(BaseModel):

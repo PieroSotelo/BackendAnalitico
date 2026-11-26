@@ -9,11 +9,22 @@ DEFAULT_COLLECTION = "person"
 GEOGRAPHIC_COLLECTION = "ubigeo"
 
 
+def _build_name_filter(name: str) -> dict[str, Any]:
+    """Builds a case-insensitive person name search filter."""
+    cleaned_name = re.escape(name)
+    return {
+        "$or": [
+            {"name": {"$regex": cleaned_name, "$options": "i"}},
+            {"last_name": {"$regex": cleaned_name, "$options": "i"}},
+        ]
+    }
+
+
 def _build_identity_filter(
     document: str | None,
     name: str | None,
     role: str | None,
-    ubigeo_code: str | None = None,
+    geographic_code: str | None = None,
 ) -> dict[str, Any]:
     """Builds MongoDB query filter for person identity parameters.
 
@@ -21,7 +32,7 @@ def _build_identity_filter(
         document: Exact document number filter.
         name: Name substring search filter.
         role: Role code filter.
-        ubigeo_code: Exact geographic code filter.
+        geographic_code: Exact geographic code filter.
 
     Returns:
         dict[str, Any]: MongoDB query filter dictionary.
@@ -30,15 +41,11 @@ def _build_identity_filter(
     if document and document.strip():
         filter_criteria["document_number"] = document.strip()
     if name and name.strip():
-        cleaned_name = re.escape(name.strip())
-        filter_criteria["$or"] = [
-            {"name": {"$regex": cleaned_name, "$options": "i"}},
-            {"last_name": {"$regex": cleaned_name, "$options": "i"}},
-        ]
+        filter_criteria.update(_build_name_filter(name.strip()))
     if role and role.strip():
         filter_criteria["role"] = role.strip()
-    if ubigeo_code and ubigeo_code.strip():
-        filter_criteria["ubigeo_code"] = ubigeo_code.strip()
+    if geographic_code and geographic_code.strip():
+        filter_criteria["ubigeo_code"] = geographic_code.strip()
     return filter_criteria
 
 

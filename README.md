@@ -9,6 +9,10 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
+Copy `.env.example` to `.env` and set the connection values required for your
+environment. Keep `.env` local; only the placeholder `.env.example` belongs in
+version control.
+
 ## Indicadores disponibles
 
 La API expone seis indicadores por cada documento analítico. Los indicadores

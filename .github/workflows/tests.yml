@@ -1,0 +1,32 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y unixodbc-dev
+      - name: Validate commit subjects
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.sha }}
+        run: |
+          while IFS= read -r subject; do
+            if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([A-Za-z0-9._/-]+\))?!?: .+'; then
+              printf 'Invalid commit subject: %s\n' "$subject"
+              exit 1
+            fi
+          done < <(git log --format=%s "$BASE_REF..$HEAD_REF")
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v

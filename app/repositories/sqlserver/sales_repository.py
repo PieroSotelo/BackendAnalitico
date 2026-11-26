@@ -1,69 +1,77 @@
 """SQL Server data access for sales analytics."""
 
 from datetime import datetime
-from decimal import Decimal
 from typing import Any
 
-from app.database.sqlserver import close_sql_connection, get_sql_connection
+from app.database.sqlserver import fetch_sql_rows
 
-PRODUCT_SALES_SUMMARY_QUERY = """
+PRODUCT_SALES_RECORDS_QUERY = """
     SELECT
         od.product_id,
-        COUNT(DISTINCT so.id) AS order_count,
-        SUM(od.quantity) AS units_sold,
-        SUM(od.sub_total) AS sales_total,
-        MIN(so.sale_order_date) AS first_sale_date,
-        MAX(so.sale_order_date) AS last_sale_date
+        so.id AS order_id,
+        od.quantity,
+        od.sub_total,
+        so.sale_order_date
     FROM order_details AS od
     INNER JOIN sale_order AS so ON so.id = od.sale_order_id
     WHERE (? IS NULL OR od.product_id = ?)
       AND (? IS NULL OR so.status = ?)
       AND (? IS NULL OR so.sale_order_date >= ?)
       AND (? IS NULL OR so.sale_order_date < ?)
-    GROUP BY od.product_id
-    ORDER BY sales_total DESC, od.product_id
 """
 
 
-def _map_sales_row(row: Any) -> dict[str, Any]:
-    """Maps a SQL Server sales aggregation row into a dictionary."""
+def _map_sales_record(row: Any) -> dict[str, Any]:
+    """Maps one raw SQL Server sales row into a dictionary."""
     return {
         "product_id": str(row.product_id).strip(),
-        "order_count": int(row.order_count or 0),
-        "units_sold": float(Decimal(row.units_sold or 0)),
-        "sales_total": float(Decimal(row.sales_total or 0)),
-        "first_sale_date": row.first_sale_date,
-        "last_sale_date": row.last_sale_date,
+        "order_id": row.order_id,
+        "quantity": row.quantity,
+        "sub_total": row.sub_total,
+        "sale_date": row.sale_order_date,
     }
 
 
-class SalesRepository:
-    """Reads order details and sale orders from SQL Server."""
+def _build_sales_params(
+    product_id: str | None,
+    status: str | None,
+    date_from: datetime | None,
+    date_to: datetime | None,
+) -> list[Any]:
+    """Expands optional filters into parameterized query arguments."""
+    return [
+        product_id,
+        product_id,
+        status,
+        status,
+        date_from,
+        date_from,
+        date_to,
+        date_to,
+    ]
 
-    async def get_product_sales_summary(
+
+class SalesRepository:
+    """Reads raw order detail and sale order records from SQL Server."""
+
+    async def get_product_sales_records(
         self,
         product_id: str | None = None,
         status: str | None = None,
         date_from: datetime | None = None,
         date_to: datetime | None = None,
     ) -> list[dict[str, Any]]:
-        """Aggregates sales with parameterized SQL filters."""
-        params = [
-            product_id,
-            product_id,
-            status,
-            status,
-            date_from,
-            date_from,
-            date_to,
-            date_to,
-        ]
-        connection = None
-        try:
-            connection = get_sql_connection()
-            cursor = connection.cursor()
-            cursor.execute(PRODUCT_SALES_SUMMARY_QUERY, params)
-            rows = cursor.fetchall()
-            return [_map_sales_row(row) for row in rows]
-        finally:
-            close_sql_connection(connection)
+        """Queries sales rows with parameterized product, status, and date filters.
+
+        Args:
+            product_id: Optional product identifier filter.
+            status: Optional exact sale status filter.
+            date_from: Optional inclusive lower date bound.
+            date_to: Optional exclusive upper date bound.
+
+        Returns:
+            list[dict[str, Any]]: Matching raw sales and order-detail fields.
+        """
+        params = _build_sales_params(product_id, status, date_from, date_to)
+        rows = fetch_sql_rows(PRODUCT_SALES_RECORDS_QUERY, params)
+        return [_map_sales_record(row) for row in rows]

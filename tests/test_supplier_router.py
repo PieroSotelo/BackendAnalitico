@@ -10,7 +10,7 @@ from app.models.supplier_model import (
     SupplierProvinceSummary,
     SupplierRegionSummary,
     SupplierResponse,
-    UbigeoResponse,
+    GeographicLocationResponse,
 )
 from app.routes.supplier_router import (
     get_completeness_summary,
@@ -58,7 +58,9 @@ class TestSupplierRoutes(unittest.IsolatedAsyncioTestCase):
                     _id="999988887777666655554444",
                     commercial_name="Agro Import",
                     ruc="20123456789",
-                    location=UbigeoResponse(region="Lima", province="Lima"),
+                    location=GeographicLocationResponse(
+                        region="Lima", province="Lima"
+                    ),
                     contacts=[],
                 )
             ]

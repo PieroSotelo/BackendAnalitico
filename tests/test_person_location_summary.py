@@ -15,7 +15,7 @@ class TestPersonLocationSummary(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.repository = MagicMock()
         self.repository.get_all_persons = AsyncMock(return_value=[])
-        self.repository.get_all_ubigeos = AsyncMock(return_value=[])
+        self.repository.get_all_geographic_codes = AsyncMock(return_value=[])
         self.service = PersonAnalyticsService(self.repository)
 
     async def test_groups_by_district_from_associated_ubigeo(self) -> None:
@@ -23,7 +23,7 @@ class TestPersonLocationSummary(unittest.IsolatedAsyncioTestCase):
             {"ubigeo_code": "010101"},
             {"ubigeo_code": "020101"},
         ]
-        self.repository.get_all_ubigeos.return_value = [
+        self.repository.get_all_geographic_codes.return_value = [
             {
                 "code": "010101",
                 "province": "Province A",
@@ -49,7 +49,7 @@ class TestPersonLocationSummary(unittest.IsolatedAsyncioTestCase):
             {"ubigeo_code": "010102"},
             {"ubigeo_code": "010103"},
         ]
-        self.repository.get_all_ubigeos.return_value = [
+        self.repository.get_all_geographic_codes.return_value = [
             {"code": "010101", "district": "District One"},
             {"code": "010102", "district": "District One"},
             {"code": "010103", "district": "District One"},
@@ -67,7 +67,7 @@ class TestPersonLocationSummary(unittest.IsolatedAsyncioTestCase):
             {"ubigeo_code": "district-absent"},
             {},
         ]
-        self.repository.get_all_ubigeos.return_value = [
+        self.repository.get_all_geographic_codes.return_value = [
             {"code": "district-absent", "province": "Province without district"},
         ]
 
@@ -83,7 +83,7 @@ class TestPersonLocationSummary(unittest.IsolatedAsyncioTestCase):
             {"ubigeo_code": code}
             for code in ("a1", "a2", "b1", "b2", "c1", "c2", "c3")
         ]
-        self.repository.get_all_ubigeos.return_value = [
+        self.repository.get_all_geographic_codes.return_value = [
             {"code": "a1", "district": "Zeta"},
             {"code": "a2", "district": "Zeta"},
             {"code": "b1", "district": "Beta"},

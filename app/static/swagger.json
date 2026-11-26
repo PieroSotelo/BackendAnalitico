@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Los Queens Agro API",
-    "description": "Analytics API for suppliers, products, and persons.",
+    "description": "Analytics API for products, persons, suppliers, sales, stock, and movements.",
     "version": "1.0.0"
   },
   "paths": {
@@ -158,6 +158,32 @@
         }
       }
     },
+    "/suppliers/analytics/completeness-summary": {
+      "get": {
+        "tags": [
+          "Suppliers"
+        ],
+        "summary": "Resumen de completitud de perfil",
+        "description": "Resume la completitud del perfil del proveedor.",
+        "operationId": "get_completeness_summary_suppliers_analytics_completeness_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierCompletenessSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Completeness Summary Suppliers Analytics Completeness Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/suppliers/analytics/province-summary": {
       "get": {
         "tags": [
@@ -251,32 +277,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/suppliers/analytics/completeness-summary": {
-      "get": {
-        "tags": [
-          "Suppliers"
-        ],
-        "summary": "Resumen de completitud de perfil",
-        "description": "Resume la completitud del perfil del proveedor.",
-        "operationId": "get_completeness_summary_suppliers_analytics_completeness_summary_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SupplierCompletenessSummary"
-                  },
-                  "type": "array",
-                  "title": "Response Get Completeness Summary Suppliers Analytics Completeness Summary Get"
                 }
               }
             }
@@ -610,8 +610,8 @@
         "tags": [
           "Persons"
         ],
-        "summary": "Resumen de personas por ubicacion",
-        "description": "Cuenta personas agrupadas por addresses.region o addresses.province.",
+        "summary": "Resumen de personas por distrito",
+        "description": "Cuenta personas agrupadas por distrito de la colección ubigeo, relacionada mediante el código Ubigeo de cada persona. Las personas sin correspondencia o sin distrito se agrupan como 'Sin distrito'.",
         "operationId": "get_location_summary_persons_analytics_location_summary_get",
         "responses": {
           "200": {
@@ -857,6 +857,206 @@
           }
         }
       }
+    },
+    "/persons/analytics/registration-trend": {
+      "get": {
+        "tags": [
+          "Persons"
+        ],
+        "summary": "Altas mensuales de personas",
+        "description": "Cuenta personas por mes calendario de created_date en la zona America/Lima, incluyendo activas e inactivas. created_date se almacena como BSON Date; los datetime sin zona devueltos por MongoDB se interpretan como UTC. Los registros sin fecha, nulos o cuyo tipo no sea BSON Date se excluyen y se informan en excluded_without_created_date.",
+        "operationId": "get_registration_trend_persons_analytics_registration_trend_get",
+        "parameters": [
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 1,
+              "description": "Cantidad de meses calendario, incluyendo el mes actual",
+              "default": 12,
+              "title": "Months"
+            },
+            "description": "Cantidad de meses calendario, incluyendo el mes actual"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonRegistrationTrend"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sales/analytics/monthly-summary": {
+      "get": {
+        "tags": [
+          "Dashboard Analytics"
+        ],
+        "summary": "Resumen mensual de ventas",
+        "description": "Returns monthly sales counts and totals.",
+        "operationId": "get_monthly_sales_summary_sales_analytics_monthly_summary_get",
+        "parameters": [
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 1,
+              "default": 12,
+              "title": "Months"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MonthlySalesSummary"
+                  },
+                  "title": "Response Get Monthly Sales Summary Sales Analytics Monthly Summary Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sales/analytics/payment-method-summary": {
+      "get": {
+        "tags": [
+          "Dashboard Analytics"
+        ],
+        "summary": "Resumen de ventas por método de pago",
+        "description": "Returns sales counts grouped by payment method.",
+        "operationId": "get_payment_method_summary_sales_analytics_payment_method_summary_get",
+        "parameters": [
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 1,
+              "default": 12,
+              "title": "Months"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentMethodSummary"
+                  },
+                  "title": "Response Get Payment Method Summary Sales Analytics Payment Method Summary Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stocks/analytics/warehouse-summary": {
+      "get": {
+        "tags": [
+          "Dashboard Analytics"
+        ],
+        "summary": "Resumen de inventario por almacén",
+        "description": "Returns active inventory totals grouped by warehouse.",
+        "operationId": "get_stock_warehouse_summary_stocks_analytics_warehouse_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StockWarehouseSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Stock Warehouse Summary Stocks Analytics Warehouse Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stock-movements/analytics/type-summary": {
+      "get": {
+        "tags": [
+          "Dashboard Analytics"
+        ],
+        "summary": "Resumen de movimientos por tipo",
+        "description": "Returns movement counts and totals grouped by type.",
+        "operationId": "get_movement_type_summary_stock_movements_analytics_type_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MovementTypeSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Movement Type Summary Stock Movements Analytics Type Summary Get"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -952,6 +1152,46 @@
         "title": "ExpiringProductResponse",
         "description": "Product whose expiration date falls within the queried window."
       },
+      "GeographicLocationResponse": {
+        "properties": {
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          }
+        },
+        "type": "object",
+        "title": "GeographicLocationResponse",
+        "description": "Geographic location information for a supplier."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -964,6 +1204,85 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "MonthlySalesSummary": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Period"
+          },
+          "order_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Order Count"
+          },
+          "sales_total": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Sales Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "order_count",
+          "sales_total"
+        ],
+        "title": "MonthlySalesSummary",
+        "description": "Aggregated orders and revenue for one calendar month."
+      },
+      "MovementTypeSummary": {
+        "properties": {
+          "movement_type": {
+            "type": "string",
+            "title": "Movement Type"
+          },
+          "movement_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Movement Count"
+          },
+          "total_quantity": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "movement_type",
+          "movement_count",
+          "total_quantity"
+        ],
+        "title": "MovementTypeSummary",
+        "description": "Aggregated stock movement count and quantity by movement type."
+      },
+      "PaymentMethodSummary": {
+        "properties": {
+          "payment_method": {
+            "type": "string",
+            "title": "Payment Method"
+          },
+          "order_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Order Count"
+          },
+          "sales_total": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Sales Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payment_method",
+          "order_count",
+          "sales_total"
+        ],
+        "title": "PaymentMethodSummary",
+        "description": "Aggregated orders and revenue by payment method."
       },
       "PersonContactSummary": {
         "properties": {
@@ -1023,7 +1342,64 @@
           "person_count"
         ],
         "title": "PersonLocationSummary",
-        "description": "Aggregated count of persons grouped by region or province."
+        "description": "Aggregated count of persons grouped by district."
+      },
+      "PersonRegistrationMonth": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Year"
+          },
+          "month": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Month"
+          },
+          "period": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Period"
+          },
+          "person_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Person Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "month",
+          "period",
+          "person_count"
+        ],
+        "title": "PersonRegistrationMonth",
+        "description": "Monthly count of persons created in a calendar month."
+      },
+      "PersonRegistrationTrend": {
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRegistrationMonth"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "excluded_without_created_date": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Excluded Without Created Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "months",
+          "excluded_without_created_date"
+        ],
+        "title": "PersonRegistrationTrend",
+        "description": "Monthly registration counts and records excluded for invalid dates."
       },
       "PersonResponse": {
         "properties": {
@@ -1389,6 +1765,32 @@
         "title": "ProductSupplierSummary",
         "description": "Summary of agrochemicals grouped by supplier."
       },
+      "StockWarehouseSummary": {
+        "properties": {
+          "warehouse_id": {
+            "type": "string",
+            "title": "Warehouse Id"
+          },
+          "product_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Product Count"
+          },
+          "total_quantity": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "warehouse_id",
+          "product_count",
+          "total_quantity"
+        ],
+        "title": "StockWarehouseSummary",
+        "description": "Aggregated inventory quantity and products by warehouse."
+      },
       "SupplierCompletenessSummary": {
         "properties": {
           "profile_status": {
@@ -1508,7 +1910,7 @@
           "location": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/UbigeoResponse"
+                "$ref": "#/components/schemas/GeographicLocationResponse"
               },
               {
                 "type": "null"
@@ -1573,46 +1975,6 @@
         ],
         "title": "SupplierResponse",
         "description": "Public representation of a supplier document."
-      },
-      "UbigeoResponse": {
-        "properties": {
-          "region": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Region"
-          },
-          "province": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Province"
-          },
-          "district": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "District"
-          }
-        },
-        "type": "object",
-        "title": "UbigeoResponse",
-        "description": "Geographic location information for a supplier."
       },
       "ValidationError": {
         "properties": {

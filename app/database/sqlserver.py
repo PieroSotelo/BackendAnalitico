@@ -74,3 +74,26 @@ def close_sql_connection(connection: Any) -> None:
     if connection is not None:
         with closing(connection):
             pass
+
+
+def fetch_sql_rows(query: str, params: list[Any] | None = None) -> list[Any]:
+    """Executes a SQL Server query and closes its connection.
+
+    Args:
+        query: Parameterized SQL query to execute.
+        params: Optional values bound to the query placeholders.
+
+    Returns:
+        list[Any]: Raw rows returned by SQL Server.
+    """
+    connection = None
+    try:
+        connection = get_sql_connection()
+        cursor = connection.cursor()
+        if params is None:
+            cursor.execute(query)
+        else:
+            cursor.execute(query, params)
+        return cursor.fetchall()
+    finally:
+        close_sql_connection(connection)
