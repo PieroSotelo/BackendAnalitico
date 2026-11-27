@@ -13,6 +13,7 @@ from app.models.person_model import (
 )
 from app.repositories.person_repository import PersonRepository
 from app.services.analytics.contact_helpers import has_non_empty_text
+from app.services.analytics.geographic_helpers import load_geographic_map
 from app.services.analytics.person_helpers import (
     DEFAULT_DISTRICT_NAME,
     DEFAULT_ROLE_NAME,
@@ -79,18 +80,12 @@ class PersonAnalyticsService:
             list[PersonLocationSummary]: Summary list of locations and counts.
         """
         persons = await self.repository.get_all_persons()
-        geographic_records = await self.repository.get_all_geographic_codes()
-
-        location_map = {
-            record.get("code"): record.get("district")
-            for record in geographic_records
-            if record.get("code")
-        }
+        geographic_map = await load_geographic_map(self.repository)
 
         location_counter: Counter[str] = Counter()
         for person in persons:
-            geographic_code = person.get("ubigeo_code")
-            district = location_map.get(geographic_code)
+            geographic_code = person.get("ubigeo_code") or ""
+            district = geographic_map.get(geographic_code, {}).get("district")
             location_name = district.strip() if isinstance(district, str) else ""
             location_counter[location_name or DEFAULT_DISTRICT_NAME] += 1
 
@@ -128,16 +123,11 @@ class PersonAnalyticsService:
             list[PersonRoleLocationSummary]: Grouped role and location counts.
         """
         persons = await self.repository.get_all_persons()
-        geographic_records = await self.repository.get_all_geographic_codes()
-        region_map = {
-            record.get("code"): record.get("region")
-            for record in geographic_records
-            if record.get("code")
-        }
+        geographic_map = await load_geographic_map(self.repository)
         role_filter = role.strip() if role and role.strip() else None
         region_filter = region.strip().lower() if region and region.strip() else None
         return _build_role_location_summary(
-            persons, region_map, role_filter, region_filter
+            persons, geographic_map, role_filter, region_filter
         )
 
     async def get_document_summary(self) -> list[PersonDocumentSummary]:

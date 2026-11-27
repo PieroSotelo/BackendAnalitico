@@ -52,7 +52,15 @@ async def get_monthly_sales_summary(
     ] = DEFAULT_ANALYTICS_MONTHS,
     service: OperationsAnalyticsService = Depends(get_operations_service),
 ) -> list[MonthlySalesSummary]:
-    """Returns monthly sales counts and totals."""
+    """Returns monthly sales counts and totals for the requested window.
+
+    Args:
+        months: Number of recent calendar months to include in the summary.
+        service: Operations analytics service dependency.
+
+    Returns:
+        list[MonthlySalesSummary]: Monthly sales counts and revenue totals.
+    """
     return await _run_sqlserver_request(service.get_monthly_sales_summary(months))
 
 
@@ -67,7 +75,15 @@ async def get_payment_method_summary(
     ] = DEFAULT_ANALYTICS_MONTHS,
     service: OperationsAnalyticsService = Depends(get_operations_service),
 ) -> list[PaymentMethodSummary]:
-    """Returns sales counts grouped by payment method."""
+    """Returns sales counts and totals grouped by payment method.
+
+    Args:
+        months: Number of recent calendar months to include in the summary.
+        service: Operations analytics service dependency.
+
+    Returns:
+        list[PaymentMethodSummary]: Sales metrics aggregated per payment method.
+    """
     return await _run_sqlserver_request(service.get_payment_method_summary(months))
 
 
@@ -79,7 +95,14 @@ async def get_payment_method_summary(
 async def get_stock_warehouse_summary(
     service: OperationsAnalyticsService = Depends(get_operations_service),
 ) -> list[StockWarehouseSummary]:
-    """Returns active inventory totals grouped by warehouse."""
+    """Returns active inventory totals grouped by warehouse.
+
+    Args:
+        service: Operations analytics service dependency.
+
+    Returns:
+        list[StockWarehouseSummary]: Product counts and stock quantities by warehouse.
+    """
     return await _run_sqlserver_request(service.get_stock_warehouse_summary())
 
 
@@ -91,5 +114,12 @@ async def get_stock_warehouse_summary(
 async def get_movement_type_summary(
     service: OperationsAnalyticsService = Depends(get_operations_service),
 ) -> list[MovementTypeSummary]:
-    """Returns movement counts and totals grouped by type."""
+    """Returns stock movement counts and totals grouped by movement type.
+
+    Args:
+        service: Operations analytics service dependency.
+
+    Returns:
+        list[MovementTypeSummary]: Movement counts and quantities per type.
+    """
     return await _run_sqlserver_request(service.get_movement_type_summary())

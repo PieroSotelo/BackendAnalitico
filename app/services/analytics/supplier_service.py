@@ -11,6 +11,7 @@ from app.models.supplier_model import (
     SupplierResponse,
 )
 from app.repositories.supplier_repository import SupplierRepository
+from app.services.analytics.geographic_helpers import load_geographic_map
 from app.services.analytics.supplier_helpers import (
     DEFAULT_PROVINCE_NAME,
     DEFAULT_REGION_NAME,
@@ -41,16 +42,11 @@ class SupplierAnalyticsService:
         Returns:
             dict[str, dict[str, str]]: Geographic details keyed by code.
         """
-        records = await self.repository.get_all_geographic_codes()
-        return {
-            record["code"]: {
-                "region": record.get("region", DEFAULT_REGION_NAME),
-                "province": record.get("province", DEFAULT_PROVINCE_NAME),
-                "district": record.get("district", ""),
-            }
-            for record in records
-            if record.get("code")
-        }
+        return await load_geographic_map(
+            self.repository,
+            default_region=DEFAULT_REGION_NAME,
+            default_province=DEFAULT_PROVINCE_NAME,
+        )
 
     async def get_region_distribution(self) -> list[SupplierRegionSummary]:
         """Calculates supplier count grouped by region.

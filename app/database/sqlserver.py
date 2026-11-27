@@ -3,6 +3,7 @@
 from contextlib import closing
 from typing import Any
 
+from app.config.constants import SQLSERVER_CONNECTION_TIMEOUT_SECONDS
 from app.config.settings import get_settings
 
 
@@ -61,7 +62,10 @@ def get_sql_connection():
             "Instale pyodbc, unixODBC y el controlador ODBC de SQL Server."
         ) from exc
     try:
-        return pyodbc.connect(build_connection_string(), timeout=10)
+        return pyodbc.connect(
+            build_connection_string(),
+            timeout=SQLSERVER_CONNECTION_TIMEOUT_SECONDS,
+        )
     except pyodbc.Error as exc:
         raise SqlServerConnectionError(
             "No se pudo conectar a SQL Server. Revise SQLSERVER_HOST, "

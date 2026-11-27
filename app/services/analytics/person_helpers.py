@@ -58,7 +58,7 @@ def _normalize_created_date(raw_date: Any) -> datetime | None:
 
 def _build_role_location_summary(
     persons: list[dict[str, Any]],
-    region_map: dict[str, str],
+    geographic_map: dict[str, dict[str, str]],
     role_filter: str | None,
     region_filter: str | None,
 ) -> list[PersonRoleLocationSummary]:
@@ -66,8 +66,8 @@ def _build_role_location_summary(
     grouped: Counter[tuple[str, str]] = Counter()
     for person in persons:
         role = str(person.get("role") or "").strip() or DEFAULT_ROLE_NAME
-        geographic_code = person.get("ubigeo_code")
-        raw_region = region_map.get(geographic_code)
+        geographic_code = person.get("ubigeo_code") or ""
+        raw_region = geographic_map.get(geographic_code, {}).get("region")
         region = str(raw_region).strip() if raw_region else DEFAULT_LOCATION_NAME
         if role_filter and role != role_filter:
             continue
