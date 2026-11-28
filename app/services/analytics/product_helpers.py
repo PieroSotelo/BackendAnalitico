@@ -1,16 +1,20 @@
 """Product date, relationship, and response-mapping helpers."""
 
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import logging
 from typing import Any
 
 from app.models.product_model import (
     ExpiringProductResponse,
     ProductCategoryResponse,
+    ProductCategorySummary,
     ProductSupplierSummary,
     ProductSupplierResponse,
 )
 from app.repositories.product_repository import ProductRepository
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_CATEGORY_NAME = "Sin categoria"
 DEFAULT_SUPPLIER_NAME = "Sin proveedor"
@@ -58,20 +62,35 @@ async def _load_context_maps(
     return category_mapping, supplier_mapping
 
 
+def _parse_iso_datetime(raw_text: str) -> datetime | None:
+    """Parses an ISO-8601 datetime string and logs discarded invalid values."""
+    try:
+        return datetime.fromisoformat(raw_text.replace("Z", "+00:00"))
+    except ValueError as exc:
+        logger.warning("Ignoring invalid ISO date value %r: %s", raw_text, exc)
+        return None
+
+
+def _parse_timestamp_ms(timestamp_ms: int | float) -> datetime | None:
+    """Converts epoch milliseconds to UTC datetime, logging out-of-range values."""
+    try:
+        return datetime.fromtimestamp(
+            timestamp_ms / MILLISECONDS_PER_SECOND, tz=timezone.utc
+        )
+    except (ValueError, OverflowError) as exc:
+        logger.warning("Ignoring invalid timestamp %r: %s", timestamp_ms, exc)
+        return None
+
+
 def _parse_embedded_date(raw_value: Any) -> datetime | None:
     """Parses a date value stored in MongoDB extended JSON format."""
     if not isinstance(raw_value, dict) or "$date" not in raw_value:
         return None
     date_entry = raw_value["$date"]
     if isinstance(date_entry, (int, float)):
-        return datetime.fromtimestamp(
-            date_entry / MILLISECONDS_PER_SECOND, tz=timezone.utc
-        )
+        return _parse_timestamp_ms(date_entry)
     if isinstance(date_entry, str):
-        try:
-            return datetime.fromisoformat(date_entry.replace("Z", "+00:00"))
-        except ValueError:
-            return None
+        return _parse_iso_datetime(date_entry)
     return None
 
 
@@ -86,10 +105,7 @@ def _parse_datetime(raw_value: Any) -> datetime | None:
     if isinstance(raw_value, dict):
         return _parse_embedded_date(raw_value)
     if isinstance(raw_value, str):
-        try:
-            return datetime.fromisoformat(raw_value.replace("Z", "+00:00"))
-        except ValueError:
-            return None
+        return _parse_iso_datetime(raw_value)
     return None
 
 
@@ -203,4 +219,47 @@ def _to_supplier_summary(
         product_count=metrics["count"],
         average_unit_price=round(sum(prices) / len(prices), 2) if prices else 0.0,
         products=metrics["names"],
+    )
+
+
+def _build_category_summary(
+    products: list[dict[str, Any]],
+    category_mapping: dict[str, dict[str, str]],
+) -> list[ProductCategorySummary]:
+    """Aggregates product counts and average unit prices by category."""
+    grouped_prices: dict[str, list[float]] = defaultdict(list)
+    for product in products:
+        category_info = _resolve_category(product, category_mapping)
+        grouped_prices[category_info["name"]].append(float(product.get("unit_price") or 0.0))
+
+    summary_results = [
+        ProductCategorySummary(
+            category_name=name,
+            product_count=len(prices),
+            average_unit_price=round(sum(prices) / len(prices), 2) if prices else 0.0,
+        )
+        for name, prices in grouped_prices.items()
+    ]
+    return sorted(
+        summary_results, key=lambda item: (-item.product_count, item.category_name)
+    )
+
+
+def _select_expiring_products(
+    products: list[dict[str, Any]],
+    category_mapping: dict[str, dict[str, str]],
+    supplier_mapping: dict[str, dict[str, str]],
+    days_ahead: int,
+) -> list[ExpiringProductResponse]:
+    """Selects and orders products expiring within the requested day window."""
+    current_time = datetime.now(timezone.utc)
+    deadline = current_time + timedelta(days=days_ahead)
+    expiring_products = [
+        _to_expiring_model(product, expiration_date, category_mapping, supplier_mapping)
+        for product in products
+        if (expiration_date := _parse_datetime(product.get("expiration_date")))
+        and current_time <= expiration_date <= deadline
+    ]
+    return sorted(
+        expiring_products, key=lambda item: (item.expiration_date, item.name)
     )

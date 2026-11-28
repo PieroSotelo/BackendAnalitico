@@ -11,13 +11,13 @@ from app.models.supplier_model import (
     SupplierResponse,
 )
 from app.repositories.supplier_repository import SupplierRepository
+from app.services.analytics.contact_helpers import classify_contact_status
 from app.services.analytics.geographic_helpers import load_geographic_map
 from app.services.analytics.supplier_helpers import (
     DEFAULT_PROVINCE_NAME,
     DEFAULT_REGION_NAME,
     PROFILE_STATUS_COMPLETE,
     PROFILE_STATUS_INCOMPLETE,
-    _classify_supplier_coverage,
     _count_contacts,
     _build_province_summary,
     _is_supplier_profile_complete,
@@ -121,7 +121,7 @@ class SupplierAnalyticsService:
         """
         suppliers = await self.repository.get_all_suppliers()
         status_counter = Counter(
-            _classify_supplier_coverage(supplier) for supplier in suppliers
+            classify_contact_status(supplier) for supplier in suppliers
         )
         return [
             SupplierContactCoverageSummary(

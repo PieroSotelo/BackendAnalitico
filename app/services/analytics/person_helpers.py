@@ -11,17 +11,12 @@ from app.models.person_model import (
     PersonRegistrationTrend,
     PersonRoleLocationSummary,
 )
-from app.services.analytics.contact_helpers import get_contact_channels
 
 DEFAULT_ROLE_NAME = "Sin rol"
 DEFAULT_DISTRICT_NAME = "Sin distrito"
 DEFAULT_LOCATION_NAME = "Sin ubicacion"
 DOC_STATUS_PRESENT = "con_documento"
 DOC_STATUS_MISSING = "sin_documento"
-CONTACT_STATUS_BOTH = "telefono_y_correo"
-CONTACT_STATUS_PHONE = "solo_telefono"
-CONTACT_STATUS_EMAIL = "solo_correo"
-CONTACT_STATUS_NONE = "sin_contacto"
 BUSINESS_TIMEZONE = ZoneInfo("America/Lima")
 
 
@@ -34,18 +29,6 @@ def _shift_month(value: datetime, offset: int) -> datetime:
         1,
         tzinfo=value.tzinfo,
     )
-
-
-def _classify_person_contact(person: dict[str, Any]) -> str:
-    """Classifies a person by the availability of phone and email."""
-    phone, email = get_contact_channels(person)
-    if phone and email:
-        return CONTACT_STATUS_BOTH
-    if phone:
-        return CONTACT_STATUS_PHONE
-    if email:
-        return CONTACT_STATUS_EMAIL
-    return CONTACT_STATUS_NONE
 
 
 def _normalize_created_date(raw_date: Any) -> datetime | None:

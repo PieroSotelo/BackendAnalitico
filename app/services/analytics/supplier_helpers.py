@@ -15,10 +15,6 @@ from app.services.analytics.contact_helpers import (
 
 DEFAULT_REGION_NAME = "Sin region"
 DEFAULT_PROVINCE_NAME = "Sin provincia"
-CONTACT_STATUS_BOTH = "telefono_y_correo"
-CONTACT_STATUS_PHONE = "solo_telefono"
-CONTACT_STATUS_EMAIL = "solo_correo"
-CONTACT_STATUS_NONE = "sin_contacto"
 PROFILE_STATUS_COMPLETE = "completo"
 PROFILE_STATUS_INCOMPLETE = "incompleto"
 
@@ -32,18 +28,6 @@ def _count_contacts(supplier: dict[str, Any]) -> int:
         bool(supplier.get(field) and str(supplier.get(field)).strip())
         for field in ("phone", "email")
     )
-
-
-def _classify_supplier_coverage(supplier: dict[str, Any]) -> str:
-    """Classifies supplier contact coverage into status categories."""
-    has_phone, has_email = get_contact_channels(supplier)
-    if has_phone and has_email:
-        return CONTACT_STATUS_BOTH
-    if has_phone:
-        return CONTACT_STATUS_PHONE
-    if has_email:
-        return CONTACT_STATUS_EMAIL
-    return CONTACT_STATUS_NONE
 
 
 def _is_supplier_profile_complete(supplier: dict[str, Any]) -> bool:

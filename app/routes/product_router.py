@@ -3,9 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.database.mongodb import get_database
 from app.models.product_model import (
     ExpiringProductResponse,
     ProductCategorySummary,
@@ -14,7 +12,6 @@ from app.models.product_model import (
     ProductPriceRangeSummary,
     ProductSupplierSummary,
 )
-from app.repositories.product_repository import ProductRepository
 from app.routes.product_sales_router import (
     get_sales_summary,
     router as sales_router,
@@ -23,28 +20,22 @@ from app.services.analytics.product_service import (
     DEFAULT_EXPIRATION_DAYS,
     ProductAnalyticsService,
 )
+from app.services.product_service import get_product_service
 
 __all__ = ["get_sales_summary", "router"]
 
 MIN_EXPIRATION_DAYS = 1
 MAX_EXPIRATION_DAYS = 3650
+DaysAheadQuery = Annotated[
+    int,
+    Query(
+        ge=MIN_EXPIRATION_DAYS,
+        le=MAX_EXPIRATION_DAYS,
+        description="Dias desde hoy para buscar vencimientos",
+    ),
+]
 
 router = APIRouter(prefix="/products/analytics", tags=["Products"])
-
-
-def get_product_service(
-    database: Annotated[AsyncIOMotorDatabase, Depends(get_database)],
-) -> ProductAnalyticsService:
-    """Builds the product analytics service using the database dependency.
-
-    Args:
-        database: Active MongoDB database connection.
-
-    Returns:
-        ProductAnalyticsService: Configured product analytics service instance.
-    """
-    repository = ProductRepository(database)
-    return ProductAnalyticsService(repository)
 
 
 @router.get(
@@ -74,14 +65,7 @@ async def get_category_summary(
     description="Lista productos cuya expiration_date esta dentro del periodo indicado.",
 )
 async def get_expiring_products(
-    days_ahead: Annotated[
-        int,
-        Query(
-            ge=MIN_EXPIRATION_DAYS,
-            le=MAX_EXPIRATION_DAYS,
-            description="Dias desde hoy para buscar vencimientos",
-        ),
-    ] = DEFAULT_EXPIRATION_DAYS,
+    days_ahead: DaysAheadQuery = DEFAULT_EXPIRATION_DAYS,
     service: ProductAnalyticsService = Depends(get_product_service),
 ) -> list[ExpiringProductResponse]:
     """Retrieves products expiring within the specified number of days.

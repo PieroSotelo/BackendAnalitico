@@ -14,6 +14,14 @@ from app.routes.person_dependencies import get_person_service
 from app.services.analytics.person_service import PersonAnalyticsService
 
 router = APIRouter()
+MonthsQuery = Annotated[
+    int,
+    Query(
+        ge=MIN_ANALYTICS_MONTHS,
+        le=MAX_ANALYTICS_MONTHS,
+        description="Cantidad de meses calendario, incluyendo el mes actual",
+    ),
+]
 
 
 @router.get(
@@ -30,15 +38,16 @@ router = APIRouter()
     ),
 )
 async def get_registration_trend(
-    months: Annotated[
-        int,
-        Query(
-            ge=MIN_ANALYTICS_MONTHS,
-            le=MAX_ANALYTICS_MONTHS,
-            description="Cantidad de meses calendario, incluyendo el mes actual",
-        ),
-    ] = DEFAULT_ANALYTICS_MONTHS,
+    months: MonthsQuery = DEFAULT_ANALYTICS_MONTHS,
     service: PersonAnalyticsService = Depends(get_person_service),
 ) -> PersonRegistrationTrend:
-    """Retrieves monthly person registrations and the count excluded for dates."""
+    """Retrieves monthly person registrations and the count excluded for dates.
+
+    Args:
+        months: Number of calendar months to include ending on current month.
+        service: Injected person analytics service.
+
+    Returns:
+        PersonRegistrationTrend: Monthly registration counts and excluded total.
+    """
     return await service.get_registration_trend(months)

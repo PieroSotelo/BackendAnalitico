@@ -73,7 +73,11 @@ def get_sql_connection():
 
 
 def close_sql_connection(connection: Any) -> None:
-    """Closes a SQL Server connection if one was created."""
+    """Closes a SQL Server connection if one was created.
+
+    Args:
+        connection: Active pyodbc connection instance or None.
+    """
     if connection is not None:
         with closing(connection):
             pass

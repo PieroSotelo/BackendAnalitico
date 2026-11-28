@@ -12,7 +12,10 @@ from app.models.person_model import (
     PersonRoleSummary,
 )
 from app.repositories.person_repository import PersonRepository
-from app.services.analytics.contact_helpers import has_non_empty_text
+from app.services.analytics.contact_helpers import (
+    classify_contact_status,
+    has_non_empty_text,
+)
 from app.services.analytics.geographic_helpers import load_geographic_map
 from app.services.analytics.person_helpers import (
     DEFAULT_DISTRICT_NAME,
@@ -21,7 +24,6 @@ from app.services.analytics.person_helpers import (
     DOC_STATUS_PRESENT,
     _build_registration_trend,
     _build_role_location_summary,
-    _classify_person_contact,
 )
 
 
@@ -104,7 +106,7 @@ class PersonAnalyticsService:
         persons = await self.repository.get_all_persons()
         status_counter: Counter[str] = Counter()
         for person in persons:
-            status_counter[_classify_person_contact(person)] += 1
+            status_counter[classify_contact_status(person)] += 1
 
         return [
             PersonContactSummary(

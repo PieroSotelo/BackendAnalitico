@@ -22,6 +22,20 @@ from app.services.analytics.person_service import PersonAnalyticsService
 router = APIRouter(prefix="/persons/analytics", tags=["Persons"])
 __all__ = ["get_registration_trend", "get_person_service", "router"]
 
+RoleFilterQuery = Annotated[
+    Literal["ADM", "VEN", "ALM", "CLI"] | None,
+    Query(description="Filtrar por código de rol: ADM, VEN, ALM o CLI"),
+]
+RegionFilterQuery = Annotated[
+    str | None,
+    Query(
+        min_length=1,
+        max_length=50,
+        pattern=r".*\S.*",
+        description="Filtrar por nombre de región (hasta 50 caracteres)",
+    ),
+]
+
 
 @router.get(
     "/role-summary",
@@ -123,21 +137,8 @@ async def get_contact_summary(
     ),
 )
 async def get_role_location_summary(
-    role: Annotated[
-        Literal["ADM", "VEN", "ALM", "CLI"] | None,
-        Query(
-            description="Filtrar por código de rol: ADM, VEN, ALM o CLI",
-        ),
-    ] = None,
-    region: Annotated[
-        str | None,
-        Query(
-            min_length=1,
-            max_length=50,
-            pattern=r".*\S.*",
-            description="Filtrar por nombre de región (hasta 50 caracteres)",
-        ),
-    ] = None,
+    role: RoleFilterQuery = None,
+    region: RegionFilterQuery = None,
     service: PersonAnalyticsService = Depends(get_person_service),
 ) -> list[PersonRoleLocationSummary]:
     """Retrieves the role and region distribution with optional filters.

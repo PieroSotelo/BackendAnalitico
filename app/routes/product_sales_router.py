@@ -47,14 +47,29 @@ def _validate_date_range(
         )
 
 
+async def _run_sales_query(
+    service: SalesAnalyticsService,
+    product_id: str | None,
+    status: str | None,
+    date_from: datetime | None,
+    date_to: datetime | None,
+) -> list[ProductSalesSummary]:
+    """Validates date bounds, normalizes filters, and queries SQL Server."""
+    _validate_date_range(date_from, date_to)
+    request = service.get_product_sales_summary(
+        product_id.strip() if product_id else None,
+        status.upper() if status else None,
+        date_from,
+        date_to,
+    )
+    return await run_sqlserver_request(request)
+
+
 @router.get(
     "/sales-summary",
     response_model=list[ProductSalesSummary],
     summary="Resumen de ventas por producto",
-    description=(
-        "Agrega order_details y sale_order por producto. Permite filtrar "
-        "por producto, estado y rango de fechas."
-    ),
+    description="Agrega order_details y sale_order por producto con filtros opcionales.",
 )
 async def get_sales_summary(
     product_id: ProductIdQuery = None,
@@ -74,15 +89,5 @@ async def get_sales_summary(
 
     Returns:
         list[ProductSalesSummary]: Aggregated sales metrics per product.
-
-    Raises:
-        HTTPException: If the date range is invalid or SQL Server is unavailable.
     """
-    _validate_date_range(date_from, date_to)
-    request = service.get_product_sales_summary(
-        product_id.strip() if product_id else None,
-        status.upper() if status else None,
-        date_from,
-        date_to,
-    )
-    return await run_sqlserver_request(request)
+    return await _run_sales_query(service, product_id, status, date_from, date_to)

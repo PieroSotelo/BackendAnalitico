@@ -1,7 +1,7 @@
 """Analytics service for product business metrics and indicators."""
 
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from app.models.product_model import (
     ExpiringProductResponse,
@@ -22,12 +22,12 @@ from app.services.analytics.product_helpers import (
     PRICE_RANGE_TIER_2,
     PRICE_RANGE_TIER_3,
     PRICE_RANGE_TIER_4,
+    _build_category_summary,
     _build_supplier_summary,
     _classify_price_tier,
     _load_context_maps,
     _parse_datetime,
-    _resolve_category,
-    _to_expiring_model,
+    _select_expiring_products,
 )
 
 
@@ -50,24 +50,7 @@ class ProductAnalyticsService:
         """
         products = await self.repository.get_all_products()
         category_mapping, _ = await _load_context_maps(self.repository)
-
-        grouped_prices: dict[str, list[float]] = defaultdict(list)
-        for product in products:
-            category_info = _resolve_category(product, category_mapping)
-            price_value = float(product.get("unit_price") or 0.0)
-            grouped_prices[category_info["name"]].append(price_value)
-
-        # Round average prices to two decimal places for currency consistency
-        summary_results = [
-            ProductCategorySummary(
-                category_name=name,
-                product_count=len(prices),
-                average_unit_price=round(sum(prices) / len(prices), 2) if prices else 0.0,
-            )
-            for name, prices in grouped_prices.items()
-        ]
-        summary_results.sort(key=lambda item: (-item.product_count, item.category_name))
-        return summary_results
+        return _build_category_summary(products, category_mapping)
 
     async def get_products_expiring_soon(
         self, days_ahead: int = DEFAULT_EXPIRATION_DAYS
@@ -82,17 +65,9 @@ class ProductAnalyticsService:
         """
         products = await self.repository.get_all_products()
         category_mapping, supplier_mapping = await _load_context_maps(self.repository)
-        current_time = datetime.now(timezone.utc)
-        deadline = current_time + timedelta(days=days_ahead)
-
-        expiring_products = [
-            _to_expiring_model(product, expiration_date, category_mapping, supplier_mapping)
-            for product in products
-            if (expiration_date := _parse_datetime(product.get("expiration_date")))
-            and current_time <= expiration_date <= deadline
-        ]
-        expiring_products.sort(key=lambda item: (item.expiration_date, item.name))
-        return expiring_products
+        return _select_expiring_products(
+            products, category_mapping, supplier_mapping, days_ahead
+        )
 
     async def get_supplier_summary(self) -> list[ProductSupplierSummary]:
         """Calculates product distribution across suppliers.
