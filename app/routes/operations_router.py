@@ -1,16 +1,14 @@
 """HTTP endpoints for transactional module dashboard analytics."""
 
-from collections.abc import Awaitable
-from typing import Annotated, TypeVar
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 
 from app.config.constants import (
     DEFAULT_ANALYTICS_MONTHS,
     MAX_ANALYTICS_MONTHS,
     MIN_ANALYTICS_MONTHS,
 )
-from app.database.sqlserver import SqlServerConnectionError
 from app.models.operations_model import (
     MonthlySalesSummary,
     MovementTypeSummary,
@@ -18,18 +16,10 @@ from app.models.operations_model import (
     StockWarehouseSummary,
 )
 from app.repositories.sqlserver.operations_repository import OperationsRepository
+from app.routes.sqlserver_dependencies import run_sqlserver_request
 from app.services.analytics.operations_service import OperationsAnalyticsService
 
 router = APIRouter(tags=["Dashboard Analytics"])
-T = TypeVar("T")
-
-
-async def _run_sqlserver_request(request: Awaitable[T]) -> T:
-    """Converts SQL Server connection failures to an HTTP service error."""
-    try:
-        return await request
-    except SqlServerConnectionError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 def get_operations_service() -> OperationsAnalyticsService:
@@ -61,7 +51,7 @@ async def get_monthly_sales_summary(
     Returns:
         list[MonthlySalesSummary]: Monthly sales counts and revenue totals.
     """
-    return await _run_sqlserver_request(service.get_monthly_sales_summary(months))
+    return await run_sqlserver_request(service.get_monthly_sales_summary(months))
 
 
 @router.get(
@@ -84,7 +74,7 @@ async def get_payment_method_summary(
     Returns:
         list[PaymentMethodSummary]: Sales metrics aggregated per payment method.
     """
-    return await _run_sqlserver_request(service.get_payment_method_summary(months))
+    return await run_sqlserver_request(service.get_payment_method_summary(months))
 
 
 @router.get(
@@ -103,7 +93,7 @@ async def get_stock_warehouse_summary(
     Returns:
         list[StockWarehouseSummary]: Product counts and stock quantities by warehouse.
     """
-    return await _run_sqlserver_request(service.get_stock_warehouse_summary())
+    return await run_sqlserver_request(service.get_stock_warehouse_summary())
 
 
 @router.get(
@@ -122,4 +112,4 @@ async def get_movement_type_summary(
     Returns:
         list[MovementTypeSummary]: Movement counts and quantities per type.
     """
-    return await _run_sqlserver_request(service.get_movement_type_summary())
+    return await run_sqlserver_request(service.get_movement_type_summary())

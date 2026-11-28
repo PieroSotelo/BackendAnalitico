@@ -56,6 +56,17 @@ def _normalize_created_date(raw_date: Any) -> datetime | None:
     return aware.astimezone(BUSINESS_TIMEZONE)
 
 
+def _resolve_role_and_region(
+    person: dict[str, Any], geographic_map: dict[str, dict[str, str]]
+) -> tuple[str, str]:
+    """Extracts normalized role and region names for a person document."""
+    role = str(person.get("role") or "").strip() or DEFAULT_ROLE_NAME
+    geographic_code = person.get("ubigeo_code", "")
+    raw_region = geographic_map.get(geographic_code, {}).get("region")
+    region = str(raw_region).strip() if raw_region else DEFAULT_LOCATION_NAME
+    return role, region
+
+
 def _build_role_location_summary(
     persons: list[dict[str, Any]],
     geographic_map: dict[str, dict[str, str]],
@@ -65,10 +76,7 @@ def _build_role_location_summary(
     """Groups people by role and resolved region after applying filters."""
     grouped: Counter[tuple[str, str]] = Counter()
     for person in persons:
-        role = str(person.get("role") or "").strip() or DEFAULT_ROLE_NAME
-        geographic_code = person.get("ubigeo_code") or ""
-        raw_region = geographic_map.get(geographic_code, {}).get("region")
-        region = str(raw_region).strip() if raw_region else DEFAULT_LOCATION_NAME
+        role, region = _resolve_role_and_region(person, geographic_map)
         if role_filter and role != role_filter:
             continue
         if region_filter and region_filter not in region.lower():

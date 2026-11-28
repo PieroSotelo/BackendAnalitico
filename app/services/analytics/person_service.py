@@ -96,7 +96,11 @@ class PersonAnalyticsService:
         ]
 
     async def get_contact_summary(self) -> list[PersonContactSummary]:
-        """Calculates person distribution based on contact channel availability."""
+        """Calculates person distribution based on contact channel availability.
+
+        Returns:
+            list[PersonContactSummary]: Summary list of contact availability counts.
+        """
         persons = await self.repository.get_all_persons()
         status_counter: Counter[str] = Counter()
         for person in persons:

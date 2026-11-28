@@ -3,11 +3,11 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status as http_status
 
-from app.database.sqlserver import SqlServerConnectionError
 from app.models.sales_model import ProductSalesSummary
 from app.repositories.sqlserver.sales_repository import SalesRepository
+from app.routes.sqlserver_dependencies import run_sqlserver_request
 from app.services.analytics.sales_service import SalesAnalyticsService
 
 MAX_PRODUCT_ID_LENGTH = 24
@@ -36,6 +36,17 @@ def get_sales_service() -> SalesAnalyticsService:
     return SalesAnalyticsService(SalesRepository())
 
 
+def _validate_date_range(
+    date_from: datetime | None, date_to: datetime | None
+) -> None:
+    """Validates that the start date precedes the exclusive end date."""
+    if date_from is not None and date_to is not None and date_from >= date_to:
+        raise HTTPException(
+            status_code=http_status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="date_from debe ser menor que date_to.",
+        )
+
+
 @router.get(
     "/sales-summary",
     response_model=list[ProductSalesSummary],
@@ -52,18 +63,26 @@ async def get_sales_summary(
     date_to: DateToQuery = None,
     service: SalesAnalyticsService = Depends(get_sales_service),
 ) -> list[ProductSalesSummary]:
-    """Returns SQL Server sales aggregates for products."""
-    if date_from is not None and date_to is not None and date_from >= date_to:
-        raise HTTPException(
-            status_code=422,
-            detail="date_from debe ser menor que date_to.",
-        )
-    try:
-        return await service.get_product_sales_summary(
-            product_id.strip() if product_id else None,
-            status.upper() if status else None,
-            date_from,
-            date_to,
-        )
-    except SqlServerConnectionError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    """Returns SQL Server sales aggregates for products matching optional filters.
+
+    Args:
+        product_id: Optional product identifier filter.
+        status: Optional single-letter sale status filter.
+        date_from: Optional inclusive start datetime filter.
+        date_to: Optional exclusive end datetime filter.
+        service: Sales analytics service dependency.
+
+    Returns:
+        list[ProductSalesSummary]: Aggregated sales metrics per product.
+
+    Raises:
+        HTTPException: If the date range is invalid or SQL Server is unavailable.
+    """
+    _validate_date_range(date_from, date_to)
+    request = service.get_product_sales_summary(
+        product_id.strip() if product_id else None,
+        status.upper() if status else None,
+        date_from,
+        date_to,
+    )
+    return await run_sqlserver_request(request)

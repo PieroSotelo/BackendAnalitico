@@ -27,6 +27,7 @@ EXPIRATION_NO_DATE = "sin_fecha"
 EXPIRATION_EXPIRED = "vencido"
 EXPIRATION_ACTIVE = "vigente"
 DEFAULT_EXPIRATION_DAYS = 30
+MILLISECONDS_PER_SECOND = 1000.0
 
 
 async def _load_context_maps(
@@ -63,7 +64,9 @@ def _parse_embedded_date(raw_value: Any) -> datetime | None:
         return None
     date_entry = raw_value["$date"]
     if isinstance(date_entry, (int, float)):
-        return datetime.fromtimestamp(date_entry / 1000.0, tz=timezone.utc)
+        return datetime.fromtimestamp(
+            date_entry / MILLISECONDS_PER_SECOND, tz=timezone.utc
+        )
     if isinstance(date_entry, str):
         try:
             return datetime.fromisoformat(date_entry.replace("Z", "+00:00"))

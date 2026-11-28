@@ -11,6 +11,16 @@ class SqlServerConnectionError(RuntimeError):
     """Raised when SQL Server is not configured or cannot be reached."""
 
 
+def _build_auth_options(settings: Any) -> list[str]:
+    """Builds SQL Server authentication options for the connection string."""
+    if settings.sqlserver_username:
+        return [
+            f"UID={settings.sqlserver_username}",
+            f"PWD={settings.sqlserver_password}",
+        ]
+    return ["Trusted_Connection=yes"]
+
+
 def build_connection_string(settings: Any | None = None) -> str:
     """Builds a SQL Server connection string for local or RDS deployments.
 
@@ -22,26 +32,15 @@ def build_connection_string(settings: Any | None = None) -> str:
     """
     current_settings = settings or get_settings()
     server = f"{current_settings.sqlserver_host},{current_settings.sqlserver_port}"
+    trust_cert = "yes" if current_settings.sqlserver_trust_server_certificate else "no"
     options = [
         f"DRIVER={{{current_settings.sqlserver_driver}}}",
         f"SERVER={server}",
         f"DATABASE={current_settings.sqlserver_database}",
         f"Encrypt={'yes' if current_settings.sqlserver_encrypt else 'no'}",
-        (
-            "TrustServerCertificate=yes"
-            if current_settings.sqlserver_trust_server_certificate
-            else "TrustServerCertificate=no"
-        ),
+        f"TrustServerCertificate={trust_cert}",
+        *_build_auth_options(current_settings),
     ]
-    if current_settings.sqlserver_username:
-        options.extend(
-            [
-                f"UID={current_settings.sqlserver_username}",
-                f"PWD={current_settings.sqlserver_password}",
-            ]
-        )
-    else:
-        options.append("Trusted_Connection=yes")
     return ";".join(options)
 
 
