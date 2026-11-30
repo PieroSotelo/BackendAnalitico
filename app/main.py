@@ -2,12 +2,16 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+import asyncio
+import logging
 import os
 
+from aiokafka import AIOKafkaConsumer
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.config.swagger import (
     DOCS_URL,
@@ -16,11 +20,47 @@ from app.config.swagger import (
     SWAGGER_TITLE,
     SWAGGER_VERSION,
 )
-from app.database.mongodb import close_mongodb
+from app.database.mongodb import close_mongodb, get_database
 from app.routes.person_router import router as person_router
 from app.routes.product_router import router as product_router
 from app.routes.operations_router import router as operations_router
 from app.routes.supplier_router import router as supplier_router
+
+
+logger = logging.getLogger(__name__)
+
+
+async def consume_kafka_events() -> None:
+    """Consumes transaction events from Kafka and stores them in MongoDB."""
+    servers = os.getenv(
+        "KAFKA_BOOTSTRAP_SERVERS",
+        "kafka-service.monitoring.svc.cluster.local:9092",
+    )
+    while True:
+        consumer = AIOKafkaConsumer(
+            "transacciones-eventos",
+            bootstrap_servers=servers,
+            group_id="ba-analytics-group",
+            auto_offset_reset="earliest",
+        )
+        try:
+            await consumer.start()
+            print(f"[KAFKA-BA] Conectado a Kafka en {servers}", flush=True)
+            async for msg in consumer:
+                payload = msg.value.decode("utf-8", errors="replace")
+                print(f"[KAFKA-BA] Evento recibido: {payload}", flush=True)
+                try:
+                    db = get_database()
+                    await db["kafka_events"].insert_one({"raw": payload})
+                except Exception as db_exc:
+                    logger.warning("Error guardando evento Kafka en MongoDB: %s", db_exc)
+        except asyncio.CancelledError:
+            break
+        except Exception as exc:
+            logger.warning("Kafka no disponible (%s), reintentando en 5s...", exc)
+            await asyncio.sleep(5)
+        finally:
+            await consumer.stop()
 
 
 @asynccontextmanager
@@ -33,7 +73,13 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     Yields:
         None: Yields execution control while the application is active.
     """
+    kafka_task = asyncio.create_task(consume_kafka_events())
     yield
+    kafka_task.cancel()
+    try:
+        await kafka_task
+    except asyncio.CancelledError:
+        pass
     await close_mongodb()
 
 
@@ -86,3 +132,5 @@ app.include_router(supplier_router)
 app.include_router(product_router)
 app.include_router(person_router)
 app.include_router(operations_router)
+
+Instrumentator().instrument(app).expose(app)
